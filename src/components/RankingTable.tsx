@@ -60,14 +60,14 @@ export function getEmptyStateMessage(
       return `CAKUPAN PARSIAL (PARTIAL): ${reason.toUpperCase()}`;
     }
     if (coverage.status === 'EMPTY') {
-      return reason ? `DATA KOSONG (EMPTY): ${reason.toUpperCase()}` : `TIDAK ADA KANDIDAT UNTUK PERIODE ${periodLabel}`;
+      return reason ? `DATA KOSONG (EMPTY): ${reason.toUpperCase()}` : `TIDAK ADA DATA UNTUK PERIODE ${periodLabel}`;
     }
     if (coverage.status === 'ERROR') {
       return reason ? `ERROR DATA: ${reason.toUpperCase()}` : 'ERROR DATA SAHAM-INTELLIGENCE';
     }
   }
   if (periodStats.totalReceived > 0 && periodStats.eligibleCount === 0) {
-    return `TIDAK ADA KANDIDAT MEMENUHI SYARAT UNTUK PERIODE ${periodLabel}`;
+    return `TIDAK ADA DATA MEMENUHI SYARAT UNTUK PERIODE ${periodLabel}`;
   }
   if (meta.exportMeta?.note && meta.exportMeta.status === 'EMPTY') {
     return meta.exportMeta.note.toUpperCase();
@@ -78,7 +78,7 @@ export function getEmptyStateMessage(
   if (meta.streamConnectionStatus === 'OFFLINE') {
     return 'DATA BELUM TERSEDIA';
   }
-  return `BELUM ADA KANDIDAT UNTUK PERIODE ${periodLabel}`;
+  return `BELUM ADA DATA UNTUK PERIODE ${periodLabel}`;
 }
 
 export function RankingTable({
@@ -188,7 +188,7 @@ export function RankingTable({
                 scope="col"
                 className="py-sm px-sm sm:px-md font-label text-label-sm text-on-surface-variant uppercase text-right whitespace-nowrap"
               >
-                Skor kandidat
+                Skor
               </th>
               <th
                 scope="col"
@@ -200,7 +200,7 @@ export function RankingTable({
                 scope="col"
                 className="py-sm px-sm sm:px-md font-label text-label-sm text-on-surface-variant uppercase whitespace-nowrap"
               >
-                Status kandidat
+                Status
               </th>
               <th
                 scope="col"
