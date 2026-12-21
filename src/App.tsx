@@ -40,12 +40,12 @@ export default function App() {
   // Frontend tidak pernah melihat password atau hash sebenarnya.
   const verifyPasswordAsync = async (password: string): Promise<boolean> => {
     try {
-      const res = await fetch('/api/internal/events/ranking-updated', {
+      const res = await fetch('/api/auth/verify-password', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ password, action: 'authenticate' }),
+        body: JSON.stringify({ password }),
       });
       const data = await res.json();
       return data.valid === true;

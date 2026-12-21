@@ -22,6 +22,7 @@ import {
   type ScreenInput,
 } from './screening.js';
 import type { CandidatePayload, FundamentalsData, NewsData, OhlcvBar, PeriodKey, StageResult, UniverseEntry } from './types.js';
+import { broadcastInternalEvent } from '../internal_events.js';
 
 const DEFAULT_LIMIT = 24;
 const MAX_LIMIT = 40;
@@ -970,6 +971,33 @@ async function runScreeningBatch(args: BatchArgs): Promise<CollectResult> {
     disclaimer:
       'Data publik dapat tertunda/berubah dan tunduk pada ketentuan masing-masing sumber. Target harga adalah estimasi model, bukan jaminan hasil.',
   };
+
+  // Broadcast ranking update via SSE to all connected clients
+  const rankingByPeriodForSSE: Record<string, Array<{
+    symbol: string;
+    rank: number;
+    score: number;
+    accuracy: number;
+    risk_reward: number;
+  }>> = { '1D': [], '1W': [], '1M': [], '1Y': [] };
+  for (const period of ['1D', '1W', '1M', '1Y'] as const) {
+    const candidates = byPeriod[period] || [];
+    rankingByPeriodForSSE[period] = candidates.map(candidate => ({
+      symbol: candidate.symbol,
+      rank: candidate.rank,
+      score: candidate.score ?? 0,
+      accuracy: candidate.accuracy ?? 0,
+      risk_reward: candidate.risk_reward ?? 0,
+    }));
+  }
+  const sseTimestamp = latestSourceMs !== null ? new Date(latestSourceMs).toISOString() : null;
+  broadcastInternalEvent({
+    horizon: 'ALL',
+    timestamp: sseTimestamp ?? new Date().toISOString(),
+    version: 'SAHAM-INTEL-SCREENING-V1',
+    status: 'OK',
+    ranking_by_period: rankingByPeriodForSSE,
+  });
 
   return {
     httpStatus: 200,

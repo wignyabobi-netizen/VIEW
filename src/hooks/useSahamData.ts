@@ -1876,6 +1876,36 @@ export function useSahamData() {
             // Parse JSON event data
             if (data.startsWith('data: ')) {
               const parsed = JSON.parse(data.substring(6));
+              
+              // Extract ranking_by_period from the event, if present
+              let rawByPeriod: Record<string, Array<{symbol: string; rank: number;}>> = { '1D': [], '1W': [], '1M': [], '1Y': [] };
+              let meta = {
+                supervisor_status: null,
+                runtime_status: null,
+                status: 'FULL_COVERAGE',
+                market_status: null,
+                market: null,
+              };
+              let rowsRaw: any[] = [];
+              
+              if (parsed.ranking_by_period) {
+                // Map the broadcast format to the expected format
+                rawByPeriod = {
+                  '1D': (parsed.ranking_by_period['1D'] || []).map((c: any) => ({symbol: c.symbol, rank: c.rank})),
+                  '1W': (parsed.ranking_by_period['1W'] || []).map((c: any) => ({symbol: c.symbol, rank: c.rank})),
+                  '1M': (parsed.ranking_by_period['1M'] || []).map((c: any) => ({symbol: c.symbol, rank: c.rank})),
+                  '1Y': (parsed.ranking_by_period['1Y'] || []).map((c: any) => ({symbol: c.symbol, rank: c.rank})),
+                };
+                // Set meta from the event (keep null values as original behavior)
+                meta = {
+                  supervisor_status: null,
+                  runtime_status: null,
+                  status: 'FULL_COVERAGE',
+                  market_status: null,
+                  market: null,
+                };
+              }
+              
               applyCycleResult({
                 ok: true,
                 aborted: false,
@@ -1887,15 +1917,9 @@ export function useSahamData() {
                 failedTotal: 0,
                 coverage: {} as any,
                 error: null,
-                rowsRaw: [],
-                rawByPeriod: { '1D': [], '1W': [], '1M': [], '1Y': [] },
-                meta: {
-                  supervisor_status: null,
-                  runtime_status: null,
-                  status: 'FULL_COVERAGE',
-                  market_status: null,
-                  market: null,
-                },
+                rowsRaw,
+                rawByPeriod,
+                meta,
               });
             }
           } catch (e) {

@@ -1,9 +1,43 @@
 import type { Request, Response } from 'express';
 import { withCORS } from './cors.js';
+import fs from 'fs';
+import path from 'path';
+
+// Path cache file untuk state yang berkelanjutan antar invocation serverless
+// File ini persis di /tmp Vercel antara invocation yang sama
+const CACHE_FILE = path.join(process.cwd(), '.cache', 'sse_state.json');
+
+// Pastikan folder cache ada
+if (!fs.existsSync(path.join(process.cwd(), '.cache'))) {
+  fs.mkdirSync(path.join(process.cwd(), '.cache'), { recursive: true });
+}
 
 // Shared SSE clients set between internal events and stream endpoint
 // Di shared antara POST /internal/events/ranking-updated dan GET /api/ranking/stream
 const sseClients: Set<Response> = new Set();
+
+// State terbaru dari internal events buffer (diload dari cache file)
+let cachedState: {
+  horizon: string;
+  timestamp: string;
+  version: string;
+  status: 'OK' | 'ERROR';
+  ranking_by_period: Record<string, Array<{
+    symbol: string;
+    rank: number;
+    score: number;
+    accuracy: number;
+    risk_reward: number;
+  }>> | null = null;
+};
+
+// Muat state dari cache file jika ada
+try {
+  const stored = fs.readFileSync(CACHE_FILE, 'utf-8');
+  cachedState = JSON.parse(stored);
+} catch {
+  // Cache kosong, lanjut dengan state default
+}
 
 // Internal event buffer: simpan event terbaru (max 10)
 // Buffer events dari internal events endpoint (max 10 terbaru)
@@ -22,7 +56,7 @@ const internalEventBuffer: Array<{
 }> = [];
 
 // Export shared clients for use by stream endpoint
-export { sseClients };
+export { sseClients, cachedState };
 
 export function clearInternalEvents() {
   internalEventBuffer.length = 0;
@@ -39,6 +73,8 @@ export function removeSseClient(client: Response) {
 }
 
 // Broadcast event ke semua SSE clients yang terhubung
+// Selain broadcast ke klien terhubung, juga simpan state ke cache file
+// agar bisa dibaca oleh SSE stream di invocation yang berbeda (Vercel serverless)
 export function broadcastInternalEvent(event: {
   horizon: string;
   timestamp: string;
@@ -66,6 +102,21 @@ export function broadcastInternalEvent(event: {
       // Client disconnected, remove from set
       sseClients.delete(client);
     }
+  }
+  // Simpan state ke cache file untuk persistenza antar invocation serverless
+  // Ini memungkinkan SSE stream di invocation lain membaca event terbaru
+  try {
+    const stateToSave = {
+      horizon: event.horizon,
+      timestamp: event.timestamp,
+      version: event.version,
+      status: event.status,
+      ranking_by_period: event.ranking_by_period,
+    };
+    fs.writeFileSync(CACHE_FILE, JSON.stringify(stateToSave));
+    cachedState = stateToSave;
+  } catch {
+    // Jika gagal menulis cache, lanjut tanpa cache
   }
 }
 

@@ -1,6 +1,6 @@
 import type { Request, Response } from 'express';
 import { withCORS } from './cors.js';
-import { addSseClient, removeSseClient } from './internal_events.js';
+import { addSseClient, removeSseClient, cachedState } from './internal_events.js';
 
 // GET /api/ranking/stream -> SSE stream for ranking updates
 // Kirim ranking updates via SSE ke dashboard.
@@ -16,6 +16,24 @@ export default withCORS(function handler(req: Request, res: Response) {
 
   // Register this client in the shared SSE clients set
   addSseClient(res as any);
+
+  // Kirim event terbaru dari cache jika tersedia (memungkinkan koneksi baru
+  // mendapatkan ranking terbaru juga jika collector dan stream di invocation berbeda)
+  if (cachedState.ranking_by_period) {
+    try {
+      const event = {
+        horizon: cachedState.horizon,
+        timestamp: cachedState.timestamp,
+        version: cachedState.version,
+        status: cachedState.status,
+        ranking_by_period: cachedState.ranking_by_period,
+      };
+      const message = `data: ${JSON.stringify(event)}\n\n`;
+      res.write(message);
+    } catch {
+      // Abnormal: gagal menulis ke response, lanjutkan tanpa error
+    }
+  }
 
   // Send initial comment to establish connection
   res.write(': connected\n\n');
@@ -40,13 +58,6 @@ export default withCORS(function handler(req: Request, res: Response) {
   };
 
   heartbeatId = setInterval(sendHeartbeat, HEARTBEAT_INTERVAL);
-
-  // Kirim event terbaru dari buffer ke klien baru
-  // Cari events dari internal events buffer
-  // (Di implementasi nyata, buffer akan dibagikan antar module)
-
-  // Untuk sekarang, kirim komentar awal saja
-  // Event akan dikirim oleh POST /internal/events/ranking-updated melalui shared state
 
   // Handle client disconnection
   req.on('close', () => {

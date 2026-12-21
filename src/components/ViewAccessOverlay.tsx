@@ -112,7 +112,8 @@ export function ViewAccessOverlay({ onVerify, onUnlocked }: ViewAccessOverlayPro
                 type="button"
                 onClick={() => setIsDismissed(true)}
                 aria-label="Batal"
-                className="absolute right-0 top-0 h-9 w-9 flex items-center justify-center text-on-surface-variant hover:text-[#FF7A1A] focus:outline-none focus:text-[#FF7A1A] transition-colors cursor-pointer"
+                className={isSubmitting || !isSubmitting ? "absolute right-0 top-0 h-9 w-9 flex items-center justify-center text-on-surface-variant hover:text-[#FF7A1A] focus:outline-none focus:text-[#FF7A1A] transition-colors cursor-pointer" : "absolute right-0 top-0 h-9 w-9 flex items-center justify-center text-on-surface-variant hover:text-[#FF7A1A] focus:outline-none focus:text-[#FF7A1A] transition-colors cursor-pointer disabled:opacity-60 transition"}
+                disabled={!isSubmitting}
               >
                 <svg
                   class="w-3.5 h-3.5"
