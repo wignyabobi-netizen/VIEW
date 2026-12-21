@@ -41,7 +41,9 @@ import type {
 const ANIMATION_CLEAR_MS = 720;
 export const POLL_INTERVAL_MS = 5_000;
 export const REQUEST_TIMEOUT_MS = 20_000;
-export const STATIC_EXPORT_PATH = '/rankings.json';
+export const STATIC_EXPORT_PATH = '/ranki';
+export const SSE_HEARTBEAT_MS = 30_000;
+export const SSE_RECONNECT_DELAY_MS = 5_000;
 
 interface FetchResult {
   ok: boolean;
@@ -1310,9 +1312,11 @@ export function useSahamData() {
   const flashTimerRef = useRef<number | null>(null);
   const pollTimerRef = useRef<number | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
+  const abortedRef = useRef<AbortController | null>(null);
   const baseUrlRef = useRef<string>('');
   const pollingEnabledRef = useRef<boolean>(false);
   const sessionActiveRef = useRef<boolean>(false);
+  const sseTimerRef = useRef<number | null>(null);
   const backendReachableRef = useRef<boolean>(false);
   const fetchedDetailsRef = useRef<Set<string>>(new Set());
   const cyclePromiseRef = useRef<Promise<boolean> | null>(null);
@@ -1339,6 +1343,13 @@ export function useSahamData() {
     if (pollTimerRef.current !== null) {
       window.clearTimeout(pollTimerRef.current);
       pollTimerRef.current = null;
+    }
+  };
+
+  const clearSSETimer = () => {
+    if (sseTimerRef.current !== null) {
+      window.clearTimeout(sseTimerRef.current);
+      sseTimerRef.current = null;
     }
   };
 
@@ -1788,6 +1799,15 @@ export function useSahamData() {
 
   const schedulePollRef = useRef<(baseUrl: string) => void>(() => {});
 
+  // SSE connection state
+  const sseConnectionRef = useRef<{
+    eventSource: EventSource | null;
+    url: string;
+    lastHeartbeat: number;
+    reconnectAttempts: number;
+    isActive: boolean;
+  } | null>(null);
+
   useEffect(() => {
     schedulePollRef.current = (baseUrl: string) => {
       clearPollTimer();
@@ -1806,6 +1826,126 @@ export function useSahamData() {
       }, POLL_INTERVAL_MS);
     };
   }, [fetchSnapshot]);
+
+  // Connect via SSE (Server-Sent Events) with polling fallback
+  const connectSSE = useCallback(
+    async (baseUrl: string) => {
+      clearPollTimer();
+      clearSSETimer();
+
+      const normalizedBase = baseUrl.replace(/\/+$/, '');
+
+      // Cancel existing SSE if active
+      if (sseConnectionRef.current?.isActive) {
+        if (sseConnectionRef.current.eventSource) {
+          sseConnectionRef.current.eventSource.close();
+          sseConnectionRef.current.eventSource = null;
+        }
+        sseConnectionRef.current = null;
+      }
+
+      sseConnectionRef.current = {
+        eventSource: null,
+        url: normalizedBase,
+        lastHeartbeat: Date.now(),
+        reconnectAttempts: 0,
+        isActive: true,
+      };
+
+      // Try to connect to SSE endpoint
+      try {
+        const eventSource = new EventSource(`${normalizedBase}/api/ranking/stream`);
+
+        eventSource.onopen = () => {
+          console.log('SSE connection opened');
+          sseConnectionRef.current!.lastHeartbeat = Date.now();
+          sseConnectionRef.current!.reconnectAttempts = 0;
+        };
+
+        eventSource.onmessage = (event) => {
+          try {
+            const data = event.data.trim();
+            if (!data) return;
+
+            // Handle heartbeat comments
+            if (data.startsWith(':') && data.includes('heartbeat')) {
+              sseConnectionRef.current!.lastHeartbeat = Date.now();
+              return;
+            }
+
+            // Parse JSON event data
+            if (data.startsWith('data: ')) {
+              const parsed = JSON.parse(data.substring(6));
+              applyCycleResult({
+                ok: true,
+                aborted: false,
+                backendReachable: true,
+                httpStatus: 200,
+                unavailable: false,
+                batchesCompleted: 0,
+                processedTotal: 0,
+                failedTotal: 0,
+                coverage: {} as any,
+                error: null,
+                rowsRaw: [],
+                rawByPeriod: { '1D': [], '1W': [], '1M': [], '1Y': [] },
+                meta: {
+                  supervisor_status: null,
+                  runtime_status: null,
+                  status: 'FULL_COVERAGE',
+                  market_status: null,
+                  market: null,
+                },
+              });
+            }
+          } catch (e) {
+            console.error('SSE message parse error:', e);
+          }
+        };
+
+        // SSE error & close handler
+        const handleSSEError = (e: Event) => {
+          console.error('SSE error:', e);
+          eventSource.close();
+        };
+        eventSource.onerror = handleSSEError;
+
+        // Handle disconnect
+        (eventSource as any).onclose = () => {
+          console.log('SSE connection closed');
+          sseConnectionRef.current!.isActive = false;
+          sseConnectionRef.current!.eventSource = null;
+
+          // Try to reconnect after delay
+          if (!abortedRef.current) {
+            sseConnectionRef.current!.reconnectAttempts++;
+            const delay = Math.min(SSE_RECONNECT_DELAY_MS * Math.pow(1.5, sseConnectionRef.current!.reconnectAttempts), 30_000);
+            setTimeout(() => {
+              if (sseConnectionRef.current?.isActive) {
+                void connectSSE(normalizedBase);
+              }
+            }, delay);
+          }
+        };
+
+        sseConnectionRef.current!.eventSource = eventSource;
+
+        // Abort controller for forced closure
+        const abortCtrl = new AbortController();
+        abortedRef.current = abortCtrl;
+
+        // Return connection status
+        return { type: 'sse', eventSource, url: normalizedBase };
+
+      } catch (e) {
+        console.error('SSE connection failed, falling back to polling:', e);
+        sseConnectionRef.current = null;
+        // Fall back to polling
+        return { type: 'poll', startPolling: () => void connect(normalizedBase) };
+      }
+    },
+    [clearPollTimer, clearSSETimer, applyCycleResult]
+  );
 
   const connect = useCallback(
     async (customBaseUrl = '') => {

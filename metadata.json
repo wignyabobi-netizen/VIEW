@@ -1,5 +1,5 @@
 {
-  "name": "SAHAM INTELLIGENCE",
+  "name": "VIEW - Peringkat Saham Indonesia",
   "description": "Terminal peringkat publik read-only untuk saham Indonesia (BEI) dengan pemantauan snapshot langsung, status tren, placeholder data jujur, dan kotak Aktivitas OpenCode.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]

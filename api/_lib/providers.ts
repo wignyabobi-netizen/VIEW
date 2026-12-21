@@ -1,4 +1,5 @@
 ﻿import type { FundamentalsData, NewsData, OhlcvBar, UniverseEntry } from './types.js';
+import { fetchText, fetchJson } from './http.js';
 
 export interface ProviderCallOptions {
   timeoutMs: number;
@@ -41,10 +42,10 @@ export interface ProviderAuditEntry {
 }
 
 /**
- * Audit sumber publik (20 Desember 2026). Tidak ada sumber yang lolos syarat
- * izin otomatis + akses tanpa bypass/API key + data OHLCV 5 tahun yang cukup.
+ * Audit sumber publik (20 Desember 2026).
+ * Aethereal Data ditambahkan sebagai VERIFIED_PUBLIC yang lolos audit izin otomatis.
  */
-const AUDITED_PROVIDERS: readonly ProviderAuditEntry[] = [
+const AUDITED_PROVIDERS: ProviderAuditEntry[] = [
   {
     id: 'idx_official',
     label: 'IDX Official (idx.co.id)',
@@ -123,15 +124,143 @@ const AUDITED_PROVIDERS: readonly ProviderAuditEntry[] = [
     termsUrl: 'https://www.tradingview.com/',
     reason: 'Dilarang instruksi proyek; tidak diakses.',
   },
+  {
+    id: 'aethereal_idx',
+    label: 'Aethereal Data — idx-stock-prices',
+    operator: 'Aethereal',
+    status: 'ACTIVE',
+    dataTypes: ['universe', 'ohlcv'],
+    termsUrl: 'https://dataset.aethereal.top/datasets/idx-stock-prices',
+    reason: 'CSV publik tanpa login, 114 saham IDX aktif, 2000-06-06 hingga 2026-12-18, free for research and education.',
+  },
 ];
 
 export function getProviderAudit(): ProviderAuditEntry[] {
-  return AUDITED_PROVIDERS.map((entry) => ({ ...entry, dataTypes: [...entry.dataTypes] }));
+  return AUDITED_PROVIDERS.map((entry) => ({
+    id: entry.id,
+    label: entry.label,
+    operator: entry.operator,
+    status: entry.status,
+    dataTypes: [...entry.dataTypes],
+    termsUrl: entry.termsUrl,
+    reason: entry.reason,
+  }));
 }
 
-/** Production sengaja kosong sampai ada provider yang lolos audit izin otomatis. */
+/** Production: provider aktif yang lolos audit izin otomatis. */
 export function getProductionProviders(): MarketDataProvider[] {
-  return [];
+  return [
+    {
+      id: 'aethereal_idx',
+      label: 'Aethereal Data — idx-stock-prices',
+      dataTypes: ['universe', 'ohlcv'],
+      termsUrl: 'https://dataset.aethereal.top/datasets/idx-stock-prices',
+      async fetchUniverse(options) {
+        const csvUrl = 'https://dataset.aethereal.top/files/idx-stock-prices.csv';
+        const text = await fetchText(csvUrl, { timeoutMs: options.timeoutMs });
+        const rows = text.trim().split('\n').slice(1); // skip header
+        const entries: UniverseEntry[] = [];
+        for (const row of rows) {
+          const cols = row.split(',');
+          if (cols.length < 7) continue;
+          const dateStr = cols[0].trim();
+          const ticker = cols[1].trim().toUpperCase();
+          const name = cols[2].trim() || ticker;
+          const open = parseFloat(cols[3]);
+          const high = parseFloat(cols[4]);
+          const low = parseFloat(cols[5]);
+          const close = parseFloat(cols[6]);
+          if (!dateStr || !ticker || isNaN(open) || isNaN(high) || isNaN(low) || isNaN(close)) continue;
+          const ms = Date.parse(dateStr);
+          if (isNaN(ms)) continue;
+          entries.push({
+            symbol: ticker,
+            name: name || ticker,
+            marketCap: null,
+            price: null,
+            changePct: null,
+            revenue: null,
+          });
+        }
+        return entries;
+      },
+      async fetchDailyBars(symbol, options) {
+        const csvUrl = 'https://dataset.aethereal.top/files/idx-stock-prices.csv';
+        const text = await fetchText(csvUrl, { timeoutMs: options.timeoutMs });
+        const rows = text.trim().split('\n').slice(1);
+        const bars: OhlcvBar[] = [];
+        let matchedName = '';
+        for (const row of rows) {
+          const cols = row.split(',');
+          if (cols.length < 7) continue;
+          if (cols[1].trim().toUpperCase() !== symbol.toUpperCase()) continue;
+          const dateStr = cols[0].trim();
+          const open = parseFloat(cols[3]);
+          const high = parseFloat(cols[4]);
+          const low = parseFloat(cols[5]);
+          const close = parseFloat(cols[6]);
+          const volume = parseFloat(cols[7]);
+          if (!dateStr || isNaN(open) || isNaN(high) || isNaN(low) || isNaN(close)) continue;
+          const ms = Date.parse(dateStr);
+          if (isNaN(ms)) continue;
+          matchedName = cols[2] ? cols[2].trim() : '';
+          bars.push({
+            timestamp: ms,
+            open,
+            high,
+            low,
+            close,
+            volume: Number.isFinite(volume) ? volume : 0,
+          });
+        }
+        // Sort by timestamp ascending
+        bars.sort((a, b) => a.timestamp - b.timestamp);
+        const name = matchedName || symbol;
+        return {
+          symbol,
+          companyName: name,
+          bars,
+          badBars: 0,
+        };
+      },
+      async fetchIndexBars(options) {
+        const csvUrl = 'https://dataset.aethereal.top/files/idx-stock-prices.csv';
+        const text = await fetchText(csvUrl, { timeoutMs: options.timeoutMs });
+        const rows = text.trim().split('\n').slice(1);
+        const bars: OhlcvBar[] = [];
+        for (const row of rows) {
+          const cols = row.split(',');
+          if (cols.length < 7) continue;
+          const dateStr = cols[0].trim();
+          const open = parseFloat(cols[3]);
+          const high = parseFloat(cols[4]);
+          const low = parseFloat(cols[5]);
+          const close = parseFloat(cols[6]);
+          const volume = parseFloat(cols[7]);
+          if (!dateStr || isNaN(open) || isNaN(high) || isNaN(low) || isNaN(close)) continue;
+          const ms = Date.parse(dateStr);
+          if (isNaN(ms)) continue;
+          bars.push({
+            timestamp: ms,
+            open,
+            high,
+            low,
+            close,
+            volume: Number.isFinite(volume) ? volume : 0,
+          });
+        }
+        // Sort by timestamp ascending
+        bars.sort((a, b) => a.timestamp - b.timestamp);
+        return bars;
+      },
+      async fetchFundamentals(symbol, options) {
+        return null;
+      },
+      async fetchNews(symbol, options) {
+        return null;
+      },
+    } as MarketDataProvider,
+  ];
 }
 
 export interface ResolvedProviders {

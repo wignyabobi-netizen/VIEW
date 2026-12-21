@@ -424,7 +424,7 @@ export async function collectRanking(options: CollectOptions = {}): Promise<Coll
   for (const provider of providers) {
     try {
       const universeRaw = await withSourceRetry(
-        () => provider.fetchUniverse(providerCallOptions(deadlineAt, 5000)),
+        () => provider.fetchUniverse(providerCallOptions(deadlineAt, 30000)),
         retryOptions
       );
       const parsedUniverse = parseUniverseEntries(universeRaw);
@@ -432,7 +432,7 @@ export async function collectRanking(options: CollectOptions = {}): Promise<Coll
         throw new SourceError('Daftar universe kosong dari provider', 'parse');
       }
       const indexRaw = await withSourceRetry(
-        () => provider.fetchIndexBars(providerCallOptions(deadlineAt, 5000)),
+        () => provider.fetchIndexBars(providerCallOptions(deadlineAt, 30000)),
         retryOptions
       );
       const parsedIndex = parseOhlcvSeries(indexRaw);
@@ -564,12 +564,12 @@ async function collectSingleSymbol(args: {
   for (const provider of providers) {
     try {
       const chartRaw = await withSourceRetry(
-        () => provider.fetchDailyBars(requestedSymbol, providerCallOptions(deadlineAt, 6000)),
+        () => provider.fetchDailyBars(requestedSymbol, providerCallOptions(deadlineAt, 30000)),
         retryOptions
       );
       const parsedChart = parseOhlcvSeries(chartRaw?.bars);
       const indexRaw = await withSourceRetry(
-        () => provider.fetchIndexBars(providerCallOptions(deadlineAt, 5000)),
+        () => provider.fetchIndexBars(providerCallOptions(deadlineAt, 30000)),
         retryOptions
       );
       const parsedIndex = parseOhlcvSeries(indexRaw);
@@ -698,7 +698,7 @@ async function runScreeningBatch(args: BatchArgs): Promise<CollectResult> {
       }
       try {
         const res = await withSourceRetry(
-          () => provider.fetchDailyBars(entry.symbol, providerCallOptions(deadlineAt, 6000)),
+          () => provider.fetchDailyBars(entry.symbol, providerCallOptions(deadlineAt, 30000)),
           {
             deadlineAt: deadlineAt - 200,
             maxAttempts,
@@ -802,7 +802,7 @@ async function runScreeningBatch(args: BatchArgs): Promise<CollectResult> {
         deepFailures.push(`${symbol}: batas waktu permintaan habis sebelum fetch fundamental/berita`);
         return { symbol, fundamentals: null as FundamentalsData | null, news: null as NewsData | null };
       }
-      const opts = providerCallOptions(deadlineAt, 5000);
+      const opts = providerCallOptions(deadlineAt, 30000);
       const retryOpts = {
         deadlineAt: deadlineAt - 200,
         maxAttempts,

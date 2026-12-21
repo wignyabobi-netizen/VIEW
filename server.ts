@@ -10,6 +10,7 @@ import rankingHandler from './api/ranking.js';
 import rankingDetailHandler from './api/ranking_detail.js';
 import rankingStreamHandler from './api/ranking_stream.js';
 import systemStatusHandler from './api/system_status.js';
+import internalEventsHandler from './api/internal_events.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -28,6 +29,7 @@ async function startServer() {
   app.get('/api/market/status', (req, res) => marketStatusHandler(req, res));
   app.get('/api/market_status', (req, res) => marketStatusHandler(req, res));
   app.get('/api/ranking/stream', (req, res) => rankingStreamHandler(req, res));
+  app.post('/api/internal/events/ranking-updated', (req, res) => internalEventsHandler(req, res));
   app.get('/api/ranking/:symbol', (req, res) => {
     req.query.symbol = req.params.symbol;
     rankingDetailHandler(req, res);
@@ -56,7 +58,7 @@ async function startServer() {
   }
 
   app.listen(PORT, HOST, () => {
-    console.log(`SAHAM INTELLIGENCE server listening on http://${HOST}:${PORT}`);
+    console.log(`VIEW server listening on http://${HOST}:${PORT}`);
   });
 }
 

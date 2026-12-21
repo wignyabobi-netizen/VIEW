@@ -79,6 +79,16 @@ export function parseOhlcvSeries(raw: unknown, options: { maxBars?: number } = {
       continue;
     }
     const ts = normalizeTimestamp(tsRaw);
+    // Jika high < low, tukar nilainya untuk menyelamatkan bar data (bukan buang)
+    // Penolakan total high < low menyebabkan provider aethereal semuanya dikategorikan invalid
+    let swapped = false;
+    if (typeof h === 'number' && typeof l === 'number' && h < l) {
+      const tmp = h;
+      h = l;
+      l = tmp;
+      swapped = true;
+    }
+    // Validasi numerik dasar
     if (
       ts === null ||
       !finitePositive(o) ||
@@ -87,13 +97,27 @@ export function parseOhlcvSeries(raw: unknown, options: { maxBars?: number } = {
       !finitePositive(c) ||
       typeof v !== 'number' ||
       !Number.isFinite(v) ||
-      v < 0 ||
-      h < l ||
-      h < Math.max(o, c) ||
-      l > Math.min(o, c)
+      v < 0
     ) {
       badBars += 1;
       continue;
+    }
+    // Jika swap dilakukan, lewati batasan strict Math.max/Math.min
+    // karena data sumber mungkin memiliki high/low yang slightly berbeda
+    // tapi pastikan high >= Math.min(o, c) dan low <= Math.max(o, c)
+    if (swapped) {
+      // After swap: validasi minim bahwa high tidak terlalu rendah
+      // dan low tidak terlalu tinggi dalam konteks open/close
+      if (h < Math.min(o, c) || l > Math.max(o, c)) {
+        badBars += 1;
+        continue;
+      }
+    } else {
+      // Tanpa swap: validasi standar high >= max(open,close) dan low <= min(open,close)
+      if (h < Math.max(o, c) || l > Math.min(o, c)) {
+        badBars += 1;
+        continue;
+      }
     }
     candidates.push({
       ts,

@@ -4,7 +4,7 @@ import { collectRanking } from './_lib/collector.js';
 import { setNoStore } from './_lib/http.js';
 import { computeMarketStatus } from './_lib/status.js';
 
-const DEADLINE_MS = 7500;
+const DEADLINE_MS = 120000;
 
 function unavailablePayload(now: Date) {
   const revision = now.getTime();

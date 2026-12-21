@@ -55,7 +55,7 @@ export function TerminalHeader({ meta, opencodeActivities = [] }: TerminalHeader
         <div className="flex items-center gap-sm min-w-0">
           <span className="inline-block w-xs h-md bg-primary shrink-0" aria-hidden="true" />
           <h1 className="font-headline text-headline-md text-on-surface uppercase tracking-wider truncate">
-            SAHAM INTELLIGENCE
+            VIEW
           </h1>
         </div>
 
