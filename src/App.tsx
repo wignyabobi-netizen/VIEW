@@ -43,9 +43,9 @@ export default function App() {
       const res = await fetch('/api/auth/verify-password', {
         method: 'POST',
         headers: {
-          'Content-Type': 'application/json',
+          'Content-Type': 'application/x-www-form-urlencoded',
         },
-        body: JSON.stringify({ password }),
+        body: new URLSearchParams({ password }),
       });
       const data = await res.json();
       return data.valid === true;

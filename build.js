@@ -10,45 +10,38 @@
  * @version 1.0.0
  */
 
-const { spawn } = require('child_process');
-const path = require('path');
-const fs = require('fs');
+import { build } from 'vite';
+import path from 'path';
 
-// Set NODE_ENV to production for build
-process.env.NODE_ENV = 'production';
+async function buildApp() {
+  // Set NODE_ENV to production for build
+  process.env.NODE_ENV = 'production';
 
-// Verify vite is available
-try {
-  require.resolve('vite');
-} catch (e) {
-  console.error('Vite not found. Please run: npm install');
-  process.exit(1);
-}
-
-// Run vite build
-const vite = require('vite');
-
-async function build() {
+  // Verify vite is available
   try {
-    const { build } = vite;
+    await import('vite');
+  } catch (e) {
+    console.error('Vite not found. Please run: npm install');
+    process.exit(1);
+  }
+
+  // Run vite build
+  try {
     await build({
-      configFile: false,
-      config: {
-        // Use the project's vite.config.ts
-        root: process.cwd(),
-        envDir: path.resolve(process.cwd(), '../.env'),
-        logLevel: 'info',
-        // Ensure proper entry point
-        build: {
-          outDir: 'dist',
-          target: 'es2020',
-          sourcemap: true,
-        },
-        plugins: [],
-        resolve: {
-          alias: {
-            '@': path.resolve(process.cwd(), './src'),
-          },
+      // Use the project's vite.config.ts
+      root: process.cwd(),
+      envDir: path.resolve(process.cwd(), '../.env'),
+      logLevel: 'info',
+      // Ensure proper entry point
+      build: {
+        outDir: 'dist',
+        target: 'es2020',
+        sourcemap: true,
+      },
+      plugins: [],
+      resolve: {
+        alias: {
+          '@': path.resolve(process.cwd(), './src'),
         },
       },
     });
@@ -60,4 +53,4 @@ async function build() {
   }
 }
 
-build();
+buildApp();
