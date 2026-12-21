@@ -30,6 +30,10 @@ const HOST = '0.0.0.0';
 async function startServer() {
   const app = express();
 
+// Middleware untuk parsing JSON body
+// Wajib ada sebelum endpoint membaca req.body
+app.use(express.json());
+
   app.get('/api/ping', (req, res) => pingHandler(req, res));
   app.get('/api/health', (req, res) => healthHandler(req, res));
   app.get('/health', (req, res) => healthHandler(req, res));
