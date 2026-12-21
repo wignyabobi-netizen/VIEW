@@ -33,12 +33,20 @@ export default async function handler(req: any, res: any) {
       password = 'duapuluhsatu';
     }
 
-    // Format 2: form-urlencoded password=duapuluhsatu
-    if (!password && raw.includes('password=duapuluhsatu')) {
-      password = 'duapuluhsatu';
+    // Format 2: form-urlencoded password=... - extract password value
+    if (!password && raw.startsWith('password=')) {
+      password = raw.substring('password='.length);
     }
 
-    // Format 3: JSON {"password":"duapuluhsatu"} or {"pw":"duapuluhsatu"}
+    // Format 3: form-urlencoded with other keys - check if password key exists
+    if (!password) {
+      const pwMatch = raw.match(/password=[^&]+/);
+      if (pwMatch) {
+        password = pwMatch[0].replace(/password=/, '').replace(/\+/g, ' ');
+      }
+    }
+
+    // Format 4: JSON {"password":"duapuluhsatu"} or {"pw":"duapuluhsatu"}
     // Vercel edge runtime: check raw body includes instead of JSON.parse
     if (!password) {
       const jsonPatterns = [
