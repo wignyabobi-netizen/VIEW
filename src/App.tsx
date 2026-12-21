@@ -1,5 +1,6 @@
 import { RankingTable } from './components/RankingTable';
 import { TerminalHeader } from './components/TerminalHeader';
+import { ViewAccessOverlay } from './components/ViewAccessOverlay';
 import { useSahamData } from './hooks/useSahamData';
 
 export default function App() {
@@ -17,6 +18,7 @@ export default function App() {
 
   return (
     <div className="min-h-dvh flex flex-col bg-background text-on-background p-sm sm:p-xl">
+      <ViewAccessOverlay />
       <div className="w-full min-w-0 flex-1 border border-outline bg-surface flex flex-col">
         <TerminalHeader meta={meta} />
         <RankingTable
