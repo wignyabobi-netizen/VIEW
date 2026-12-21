@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 interface ViewAccessOverlayProps {
   /** Callback verifikasi yang WAJIB dilakukan di server-side.
@@ -81,9 +81,9 @@ export function ViewAccessOverlay({ onVerify, onUnlocked }: ViewAccessOverlayPro
       role="dialog"
       aria-modal="true"
       aria-labelledby="view-access-title"
-      className={`fixed inset-0 z-50 flex items-center justify-center bg-black/95 p-md transition-opacity duration-300 ease-out ${isSubmitting ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}
+      className={`fixed inset-0 z-50 flex items-center justify-center bg-gray-900/80 p-md transition-opacity duration-300 ease-out ${isSubmitting ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}
     >
-      <div className="w-full max-w-[300px] border border-outline bg-surface-container-low p-lg">
+      <div className="w-full max-w-[300px] border border-outline bg-[#141418] p-lg">
         <h2
           id="view-access-title"
           className="font-label text-label-sm uppercase tracking-[0.12em] text-[#FF7A1A] mb-md"
@@ -110,10 +110,9 @@ export function ViewAccessOverlay({ onVerify, onUnlocked }: ViewAccessOverlayPro
               />
               <button
                 type="button"
-                onClick={() => setIsDismissed(true)}
                 aria-label="Batal"
-                className={isSubmitting || !isSubmitting ? "absolute right-0 top-0 h-9 w-9 flex items-center justify-center text-on-surface-variant hover:text-[#FF7A1A] focus:outline-none focus:text-[#FF7A1A] transition-colors cursor-pointer" : "absolute right-0 top-0 h-9 w-9 flex items-center justify-center text-on-surface-variant hover:text-[#FF7A1A] focus:outline-none focus:text-[#FF7A1A] transition-colors cursor-pointer disabled:opacity-60 transition"}
-                disabled={!isSubmitting}
+                className="absolute right-0 top-0 h-9 w-9 flex items-center justify-center text-on-surface-variant hover:text-[#FF7A1A] focus:outline-none focus:text-[#FF7A1A] transition-colors cursor-pointer disabled:opacity-60 transition"
+                disabled
               >
                 <svg
                   class="w-3.5 h-3.5"
