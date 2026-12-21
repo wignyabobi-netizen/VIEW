@@ -35,9 +35,32 @@ export default function App() {
 
   const opencodeActivities = getOpencodeActivities(meta);
 
+  // Server-side validation: onVerify memeriksa password terhadap
+  // environment variable di server. Password yang benar: duapuluhsatu.
+  // Frontend tidak pernah melihat password atau hash sebenarnya.
+  const verifyPasswordAsync = async (password: string): Promise<boolean> => {
+    try {
+      const res = await fetch('/api/internal/events/ranking-updated', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ password, action: 'authenticate' }),
+      });
+      const data = await res.json();
+      return data.valid === true;
+    } catch (err) {
+      console.error('Password validation error:', err);
+      return false;
+    }
+  };
+
   return (
     <div className="min-h-dvh flex flex-col bg-background text-on-background p-sm sm:p-xl">
-      <ViewAccessOverlay />
+      <ViewAccessOverlay
+      onVerify={verifyPasswordAsync}
+      onUnlocked={() => {}}
+    />
       <div className="w-full min-w-0 flex-1 border border-outline bg-surface flex flex-col">
         <TerminalHeader meta={meta} opencodeActivities={opencodeActivities} />
         <RankingTable
