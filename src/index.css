@@ -1,30 +1,38 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --color-primary: #FF6B00;
-  --color-on-primary: #000000;
-  --color-accent: #FF6B00;
-  --color-on-accent: #000000;
+  --color-primary: #8B5CF6;
+  --color-primary-hover: #A78BFA;
+  --color-primary-deep: #6366F1;
+  --color-on-primary: #FFFFFF;
+  --color-accent: #C4B5FD;
+  --color-on-accent: #09090F;
+
   --color-background: #000000;
-  --color-on-background: #F4F4F5;
-  --color-surface: #050506;
-  --color-surface-container-low: #09090B;
-  --color-surface-container: #0E0E11;
-  --color-surface-container-high: #16161A;
-  --color-on-surface: #F4F4F5;
-  --color-on-surface-variant: #9CA3AF;
-  --color-muted: #71717A;
-  --color-outline: #27272A;
-  --color-outline-variant: #18181B;
-  --color-status-up: #22C55E;
-  --color-status-down: #EF4444;
-  --color-status-neutral: #71717A;
-  --color-status-new: #FF6B00;
-  --color-status-removed: #52525B;
+  --color-on-background: #F4F4F8;
+  --color-surface: #070709;
+  --color-surface-container-low: #0B0B0F;
+  --color-surface-container: #111117;
+  --color-surface-container-high: #171720;
+  --color-on-surface: #F4F4F8;
+  --color-on-surface-variant: #9E9EB5;
+  --color-muted: #6C6C86;
+  --color-outline: #22222C;
+  --color-outline-variant: #16161E;
+
+  --color-status-up: #34D399;
+  --color-status-down: #FB7185;
+  --color-status-neutral: #7C7C96;
+  --color-status-new: #A78BFA;
+  --color-status-pending: #818CF8;
+  --color-status-removed: #52526B;
 
   --radius-none: 0px;
-  --radius-xs: 2px;
-  --radius-sm: 4px;
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
 
   --spacing-xs: 4px;
   --spacing-sm: 8px;
@@ -32,36 +40,36 @@
   --spacing-lg: 16px;
   --spacing-xl: 24px;
 
-  --font-headline: "Space Grotesk", sans-serif;
-  --font-title: "Space Grotesk", sans-serif;
-  --font-body: "Geist", sans-serif;
-  --font-label: "Geist", sans-serif;
-  --font-mono: "Space Mono", monospace;
+  --font-headline: "Plus Jakarta Sans", sans-serif;
+  --font-title: "Plus Jakarta Sans", sans-serif;
+  --font-body: "DM Sans", sans-serif;
+  --font-label: "Plus Jakarta Sans", sans-serif;
+  --font-mono: "JetBrains Mono", monospace;
 
   --text-headline-md: 16px;
-  --text-headline-md--line-height: 20px;
-  --text-headline-md--letter-spacing: 0.04em;
+  --text-headline-md--line-height: 22px;
+  --text-headline-md--letter-spacing: 0.02em;
   --text-headline-md--font-weight: 700;
 
   --text-title-sm: 13px;
   --text-title-sm--line-height: 18px;
-  --text-title-sm--letter-spacing: 0.02em;
+  --text-title-sm--letter-spacing: 0.01em;
   --text-title-sm--font-weight: 600;
 
-  --text-body-sm: 12px;
-  --text-body-sm--line-height: 16px;
-  --text-body-sm--letter-spacing: 0px;
+  --text-body-sm: 13px;
+  --text-body-sm--line-height: 18px;
+  --text-body-sm--letter-spacing: 0.01em;
   --text-body-sm--font-weight: 400;
 
   --text-label-md: 12px;
-  --text-label-md--line-height: 14px;
-  --text-label-md--letter-spacing: 0.06em;
+  --text-label-md--line-height: 16px;
+  --text-label-md--letter-spacing: 0.03em;
   --text-label-md--font-weight: 600;
 
-  --text-label-sm: 12px;
+  --text-label-sm: 11px;
   --text-label-sm--line-height: 14px;
-  --text-label-sm--letter-spacing: 0.06em;
-  --text-label-sm--font-weight: 500;
+  --text-label-sm--letter-spacing: 0.05em;
+  --text-label-sm--font-weight: 600;
 
   --text-mono-md: 12px;
   --text-mono-md--line-height: 18px;
@@ -80,15 +88,15 @@
     margin: 0;
     padding: 0;
     background-color: #000000;
-    color: #F4F4F5;
-    font-family: "Geist", sans-serif;
+    color: #F4F4F8;
+    font-family: "DM Sans", sans-serif;
     overflow-x: hidden;
     -webkit-text-size-adjust: 100%;
   }
 
   * {
     scrollbar-width: thin;
-    scrollbar-color: #27272A #000000;
+    scrollbar-color: #262630 #000000;
   }
 
   *::-webkit-scrollbar {
@@ -101,8 +109,17 @@
   }
 
   *::-webkit-scrollbar-thumb {
-    background: #27272A;
+    background: #262630;
+    border-radius: 3px;
   }
+
+  *::-webkit-scrollbar-thumb:hover {
+    background: #383847;
+  }
+}
+
+.app-backdrop {
+  background-color: #000000;
 }
 
 .table-scroll {
@@ -112,8 +129,8 @@
 }
 
 .cell-updated {
-  background-color: #16161A !important;
-  color: #FF6B00 !important;
+  background-color: rgba(139, 92, 246, 0.12) !important;
+  color: #C4B5FD !important;
 }
 
 @keyframes arrow-nudge-up {
@@ -141,7 +158,7 @@
 @keyframes row-move-up {
   0% {
     transform: translateY(8px);
-    background-color: rgba(34, 197, 94, 0.16);
+    background-color: rgba(52, 211, 153, 0.14);
   }
   100% {
     transform: translateY(0);
@@ -152,7 +169,7 @@
 @keyframes row-move-down {
   0% {
     transform: translateY(-8px);
-    background-color: rgba(239, 68, 68, 0.16);
+    background-color: rgba(251, 113, 133, 0.14);
   }
   100% {
     transform: translateY(0);
@@ -164,7 +181,7 @@
   0% {
     opacity: 0.4;
     transform: translateY(6px);
-    background-color: rgba(255, 107, 0, 0.2);
+    background-color: rgba(139, 92, 246, 0.2);
   }
   100% {
     opacity: 1;
@@ -175,8 +192,8 @@
 
 @keyframes cell-flash-up {
   0% {
-    background-color: rgba(34, 197, 94, 0.24);
-    color: #22C55E;
+    background-color: rgba(52, 211, 153, 0.22);
+    color: #34D399;
   }
   100% {
     background-color: transparent;
@@ -185,8 +202,8 @@
 
 @keyframes cell-flash-down {
   0% {
-    background-color: rgba(239, 68, 68, 0.24);
-    color: #EF4444;
+    background-color: rgba(251, 113, 133, 0.22);
+    color: #FB7185;
   }
   100% {
     background-color: transparent;
@@ -195,8 +212,8 @@
 
 @keyframes cell-flash-new {
   0% {
-    background-color: rgba(255, 107, 0, 0.24);
-    color: #FF6B00;
+    background-color: rgba(139, 92, 246, 0.24);
+    color: #C4B5FD;
   }
   100% {
     background-color: transparent;
@@ -240,8 +257,8 @@
 }
 
 .cell-anim-neutral {
-  background-color: #16161A;
-  color: #FF6B00;
+  background-color: rgba(139, 92, 246, 0.14);
+  color: #C4B5FD;
 }
 
 @keyframes detail-reveal {

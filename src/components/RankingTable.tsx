@@ -1,50 +1,25 @@
-import { Fragment, useState } from 'react';
+import { BarChart3 } from 'lucide-react';
 import { PERIOD_LABELS, PERIOD_ORDER } from '../data/periods';
 import type {
   CandidateRow,
-  CellChangeMap,
-  ChangeDirection,
   PeriodRankingStats,
   PredictionPeriod,
-  RowChangeMap,
   StatusMeta,
 } from '../types/ranking';
 
-const COLUMN_COUNT = 8;
+const COLUMN_COUNT = 7;
 
 interface RankingTableProps {
   rows: CandidateRow[];
-  selectedPeriod: PredictionPeriod;
-  onSelectPeriod: (period: PredictionPeriod) => void;
   periodCounts: Record<PredictionPeriod, number>;
   meta: StatusMeta;
   periodStats: PeriodRankingStats;
-  cellChanges: CellChangeMap;
-  rowChanges: RowChangeMap;
-  onExpandSymbol: (symbol: string) => void;
-}
-
-function getRowAnimClass(dir?: 'up' | 'down' | 'new'): string {
-  if (dir === 'up') return 'row-anim-up';
-  if (dir === 'down') return 'row-anim-down';
-  if (dir === 'new') return 'row-anim-new';
-  return '';
-}
-
-function getCellAnimClass(dir?: ChangeDirection): string {
-  if (dir === 'up') return 'cell-anim-up';
-  if (dir === 'down') return 'cell-anim-down';
-  if (dir === 'new') return 'cell-anim-new';
-  if (dir === 'neutral') return 'cell-anim-neutral';
-  return '';
 }
 
 export function getEmptyStateMessage(
   meta: StatusMeta,
-  period: PredictionPeriod,
   periodStats: PeriodRankingStats
 ): string {
-  const periodLabel = PERIOD_LABELS[period].toUpperCase();
   if (meta.streamConnectionStatus === 'CONNECTING') {
     return 'MEMUAT DATA SAHAM-INTELLIGENCE...';
   }
@@ -60,14 +35,14 @@ export function getEmptyStateMessage(
       return `CAKUPAN PARSIAL (PARTIAL): ${reason.toUpperCase()}`;
     }
     if (coverage.status === 'EMPTY') {
-      return reason ? `DATA KOSONG (EMPTY): ${reason.toUpperCase()}` : `TIDAK ADA DATA UNTUK PERIODE ${periodLabel}`;
+      return reason ? `DATA KOSONG (EMPTY): ${reason.toUpperCase()}` : 'BELUM ADA DATA';
     }
     if (coverage.status === 'ERROR') {
       return reason ? `ERROR DATA: ${reason.toUpperCase()}` : 'ERROR DATA SAHAM-INTELLIGENCE';
     }
   }
   if (periodStats.totalReceived > 0 && periodStats.eligibleCount === 0) {
-    return `TIDAK ADA DATA MEMENUHI SYARAT UNTUK PERIODE ${periodLabel}`;
+    return 'TIDAK ADA DATA MEMENUHI SYARAT';
   }
   if (meta.exportMeta?.note && meta.exportMeta.status === 'EMPTY') {
     return meta.exportMeta.note.toUpperCase();
@@ -78,303 +53,169 @@ export function getEmptyStateMessage(
   if (meta.streamConnectionStatus === 'OFFLINE') {
     return 'DATA BELUM TERSEDIA';
   }
-  return `BELUM ADA DATA UNTUK PERIODE ${periodLabel}`;
+  return 'BELUM ADA DATA';
 }
 
 export function RankingTable({
   rows,
-  selectedPeriod,
-  onSelectPeriod,
   periodCounts,
   meta,
   periodStats,
-  cellChanges,
-  rowChanges,
-  onExpandSymbol,
 }: RankingTableProps) {
-  const [expandedTicker, setExpandedTicker] = useState<string | null>(null);
-
-  const handlePeriodChange = (period: PredictionPeriod) => {
-    if (period === selectedPeriod) return;
-    setExpandedTicker(null);
-    onSelectPeriod(period);
-  };
-
-  const toggleRow = (ticker: string) => {
-    setExpandedTicker((prev) => {
-      const next = prev === ticker ? null : ticker;
-      if (next) {
-        onExpandSymbol(next);
-      }
-      return next;
-    });
-  };
-
-  const activePeriodLabel = PERIOD_LABELS[selectedPeriod];
-
   return (
-    <main className="flex-1 w-full min-w-0 bg-surface flex flex-col">
-      <nav
-        aria-label="Pemilih periode prediksi"
-        className="border-b border-outline bg-surface-container-low px-sm sm:px-lg overflow-x-auto"
-      >
-        <div role="tablist" className="flex items-stretch gap-xs sm:gap-sm min-w-max">
-          {PERIOD_ORDER.map((period) => {
-            const isActive = period === selectedPeriod;
-            const count = periodCounts[period];
-            return (
-              <button
-                key={period}
-                type="button"
-                role="tab"
-                id={`tab-period-${period}`}
-                aria-selected={isActive}
-                aria-controls="ranking-tabpanel"
-                onClick={() => handlePeriodChange(period)}
-                className={`px-md py-sm font-label text-label-sm uppercase tracking-wider whitespace-nowrap border-b-2 transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-primary cursor-pointer ${
-                  isActive
-                    ? 'border-primary text-primary bg-surface-container'
-                    : 'border-transparent text-on-surface-variant hover:text-on-surface hover:bg-surface-container/50'
-                }`}
-              >
-                <span>{PERIOD_LABELS[period]}</span>
-                <span
-                  className={`ml-xs font-mono text-mono-sm tabular-nums ${
-                    isActive ? 'text-on-surface' : 'text-muted'
-                  }`}
-                >
-                  ({count})
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      </nav>
+    <main className="flex-1 w-full min-w-0 bg-black flex flex-col">
+      <div className="border-b border-white/[0.08] bg-[#070709] px-4 sm:px-6 py-3 flex flex-wrap items-center gap-x-5 gap-y-1.5">
+        {PERIOD_ORDER.map((period) => (
+          <div
+            key={period}
+            className="inline-flex items-center gap-1.5 whitespace-nowrap font-label text-[12px] text-[#9E9EB5]"
+          >
+            <span>{PERIOD_LABELS[period]}</span>
+            <span className="font-mono text-[11.5px] font-medium text-[#E2E8F0] tabular-nums">
+              {periodCounts[period]}
+            </span>
+          </div>
+        ))}
+      </div>
 
-      <div
-        id="ranking-tabpanel"
-        role="tabpanel"
-        aria-labelledby={`tab-period-${selectedPeriod}`}
-        className="w-full table-scroll flex-1"
-      >
+      <div id="ranking-tabpanel" className="w-full table-scroll flex-1">
         <table className="w-full border-collapse text-left">
-          <thead className="sticky top-0 z-10 bg-surface-container-low border-b border-outline">
+          <thead className="sticky top-0 z-10 bg-[#0A0A0E] border-b border-white/[0.09]">
             <tr>
               <th
                 scope="col"
-                className="sticky left-0 z-20 bg-surface-container-low py-sm px-sm sm:px-md font-label text-label-sm text-on-surface-variant uppercase whitespace-nowrap border-r border-outline-variant sm:border-r-0"
-              >
-                Nama saham
-              </th>
-              <th
-                scope="col"
-                className="py-sm px-sm sm:px-md font-label text-label-sm text-on-surface-variant uppercase whitespace-nowrap"
+                className="py-3 px-4 sm:px-5 font-label text-[11.5px] font-semibold text-[#8E8EA8] tracking-[0.03em] whitespace-nowrap"
               >
                 Prediksi
               </th>
               <th
                 scope="col"
-                className="py-sm px-sm sm:px-md font-label text-label-sm text-on-surface-variant uppercase text-right whitespace-nowrap"
+                className="py-3 px-4 sm:px-5 font-label text-[11.5px] font-semibold text-[#8E8EA8] tracking-[0.03em] text-right whitespace-nowrap"
               >
                 Harga beli
               </th>
               <th
                 scope="col"
-                className="py-sm px-sm sm:px-md font-label text-label-sm text-on-surface-variant uppercase text-right whitespace-nowrap"
+                className="py-3 px-4 sm:px-5 font-label text-[11.5px] font-semibold text-[#8E8EA8] tracking-[0.03em] text-right whitespace-nowrap"
               >
                 Harga jual
               </th>
               <th
                 scope="col"
-                className="py-sm px-sm sm:px-md font-label text-label-sm text-on-surface-variant uppercase text-right whitespace-nowrap"
+                className="py-3 px-4 sm:px-5 font-label text-[11.5px] font-semibold text-[#8E8EA8] tracking-[0.03em] text-right whitespace-nowrap"
               >
                 Skor
               </th>
               <th
                 scope="col"
-                className="py-sm px-sm sm:px-md font-label text-label-sm text-on-surface-variant uppercase whitespace-nowrap"
+                className="py-3 px-4 sm:px-5 font-label text-[11.5px] font-semibold text-[#8E8EA8] tracking-[0.03em] whitespace-nowrap"
               >
                 Kekuatan bukti
               </th>
               <th
                 scope="col"
-                className="py-sm px-sm sm:px-md font-label text-label-sm text-on-surface-variant uppercase whitespace-nowrap"
+                className="py-3 px-4 sm:px-5 font-label text-[11.5px] font-semibold text-[#8E8EA8] tracking-[0.03em] whitespace-nowrap"
               >
                 Status
               </th>
               <th
                 scope="col"
-                className="py-sm px-sm sm:px-md font-label text-label-sm text-on-surface-variant uppercase text-right whitespace-nowrap"
+                className="py-3 px-4 sm:px-5 font-label text-[11.5px] font-semibold text-[#8E8EA8] tracking-[0.03em] text-right whitespace-nowrap"
               >
                 Keakuratan
               </th>
             </tr>
           </thead>
-          <tbody id="ranking-tbody" className="divide-y divide-outline-variant">
+          <tbody id="ranking-tbody" className="divide-y divide-white/[0.05]">
             {rows.length === 0 ? (
-              <tr className="bg-surface">
+              <tr className="bg-transparent">
                 <td
                   colSpan={COLUMN_COUNT}
                   data-empty-state="true"
-                  className="py-xl px-md text-center font-mono text-mono-sm text-on-surface-variant uppercase"
+                  className="py-16 px-6 text-center"
                 >
-                  {getEmptyStateMessage(meta, selectedPeriod, periodStats)}
+                  <div className="w-full inline-flex flex-col sm:flex-row items-center justify-center gap-3">
+                    <div className="w-9 h-9 shrink-0 rounded-[3px] bg-[#8B5CF6]/10 border border-[#8B5CF6]/20 flex items-center justify-center text-[#A78BFA]">
+                      <BarChart3 className="w-4 h-4" strokeWidth={1.7} aria-hidden="true" />
+                    </div>
+                    <p className="font-body text-[13px] text-[#A1A1B8] leading-relaxed text-center sm:text-left">
+                      {getEmptyStateMessage(meta, periodStats)}
+                    </p>
+                  </div>
                 </td>
               </tr>
             ) : (
               rows.map((item, idx) => {
                 const isRemoved = item.trend === 'REMOVED';
                 const isTop = idx === 0 && !isRemoved;
-                const isExpanded = expandedTicker === item.ticker;
-                const rowDir = rowChanges[item.ticker];
-                const rowAnim = getRowAnimClass(rowDir);
-                const rowBg = isExpanded
-                  ? 'bg-surface-container'
-                  : isRemoved
-                    ? 'bg-background'
-                    : isTop
-                      ? 'bg-surface-container-low'
-                      : 'bg-surface';
-                const tickerClass = isRemoved
-                  ? 'text-on-surface-variant line-through'
+                const rowBg = isRemoved
+                  ? 'bg-black'
                   : isTop
-                    ? 'text-primary'
-                    : 'text-on-surface';
-
-                const changes = cellChanges[item.ticker];
+                    ? 'bg-[#0C0C12]'
+                    : 'bg-[#050507]';
                 const periodLabel = item.predictionPeriod
                   ? PERIOD_LABELS[item.predictionPeriod]
-                  : activePeriodLabel;
+                  : '—';
                 const accuracyDisplay = item.accuracyMeasured
                   ? item.accuracy
-                  : 'DATA BELUM MENCUKUPI';
+                  : 'Data belum mencukupi';
 
                 return (
-                  <Fragment key={`${selectedPeriod}-${item.ticker}`}>
-                    <tr
-                      data-ticker={item.ticker}
-                      data-period={item.predictionPeriod ?? selectedPeriod}
-                      data-prediction-id={item.predictionId ?? undefined}
-                      data-change={rowDir || undefined}
-                      aria-expanded={isExpanded}
-                      tabIndex={0}
-                      onClick={() => toggleRow(item.ticker)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' || e.key === ' ') {
-                          e.preventDefault();
-                          toggleRow(item.ticker);
-                        }
-                      }}
-                      className={`${rowBg} ${
-                        isRemoved ? 'text-on-surface-variant' : ''
-                      } cursor-pointer select-none align-top focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-primary hover:bg-surface-container ${rowAnim}`}
+                  <tr
+                    key={`${item.predictionPeriod ?? 'ALL'}-${item.ticker}-${idx}`}
+                    className={`${rowBg} ${isRemoved ? 'text-[#6C6C86]' : ''} align-middle`}
+                  >
+                    <td
+                      data-col="prediction"
+                      className="py-3 px-4 sm:px-5 font-body text-[12.5px] text-[#D4D4E4] whitespace-nowrap"
                     >
-                      <td
-                        data-col="ticker"
-                        className={`sticky left-0 z-10 ${rowBg} py-sm px-sm sm:px-md font-mono text-mono-md whitespace-nowrap border-r border-outline-variant sm:border-r-0 ${getCellAnimClass(
-                          changes?.ticker
-                        )}`}
-                      >
-                        <div className="flex flex-col leading-tight">
-                          <span className={tickerClass}>{item.ticker}</span>
-                          {item.companyName ? (
-                            <span className="font-body text-body-sm text-on-surface-variant max-w-44 truncate">
-                              {item.companyName}
-                            </span>
-                          ) : null}
-                        </div>
-                      </td>
+                      {periodLabel}
+                    </td>
 
-                      <td
-                        data-col="prediction"
-                        className="py-sm px-sm sm:px-md font-mono text-mono-sm text-on-surface uppercase whitespace-nowrap"
-                      >
-                        {periodLabel}
-                      </td>
+                    <td
+                      data-col="buyPrice"
+                      className="py-3 px-4 sm:px-5 font-mono text-[12.5px] text-right text-[#38BDF8] tabular-nums whitespace-nowrap"
+                    >
+                      {item.buyPrice || '—'}
+                    </td>
 
-                      <td
-                        data-col="buyPrice"
-                        className={`py-sm px-sm sm:px-md font-mono text-mono-md text-right text-on-surface tabular-nums whitespace-nowrap ${getCellAnimClass(
-                          changes?.buyPrice
-                        )}`}
-                      >
-                        {item.buyPrice || '—'}
-                      </td>
+                    <td
+                      data-col="sellPrice"
+                      className="py-3 px-4 sm:px-5 font-mono text-[12.5px] text-right text-[#34D399] tabular-nums whitespace-nowrap"
+                    >
+                      {item.sellPrice || '—'}
+                    </td>
 
-                      <td
-                        data-col="sellPrice"
-                        className={`py-sm px-sm sm:px-md font-mono text-mono-md text-right text-on-surface tabular-nums whitespace-nowrap ${getCellAnimClass(
-                          changes?.sellPrice
-                        )}`}
-                      >
-                        {item.sellPrice || '—'}
-                      </td>
+                    <td
+                      data-col="score"
+                      className="py-3 px-4 sm:px-5 font-mono text-[12.5px] font-medium text-right text-[#E2E8F0] tabular-nums whitespace-nowrap"
+                    >
+                      {item.scoreFormatted}
+                    </td>
 
-                      <td
-                        data-col="score"
-                        className="py-sm px-sm sm:px-md font-mono text-mono-md text-right text-on-surface tabular-nums whitespace-nowrap"
-                      >
-                        {item.scoreFormatted}
-                      </td>
+                    <td
+                      data-col="evidenceStrength"
+                      className="py-3 px-4 sm:px-5 font-mono text-[12px] text-[#A1A1B8] uppercase whitespace-nowrap"
+                    >
+                      {item.evidenceStrength || '—'}
+                    </td>
 
-                      <td
-                        data-col="evidenceStrength"
-                        className="py-sm px-sm sm:px-md font-mono text-mono-sm text-on-surface-variant uppercase whitespace-nowrap"
-                      >
-                        {item.evidenceStrength || '—'}
-                      </td>
+                    <td
+                      data-col="candidateStatus"
+                      className="py-3 px-4 sm:px-5 font-mono text-[12px] text-[#A1A1B8] uppercase whitespace-nowrap"
+                    >
+                      {item.candidateStatus || '—'}
+                    </td>
 
-                      <td
-                        data-col="candidateStatus"
-                        className="py-sm px-sm sm:px-md font-mono text-mono-sm text-on-surface-variant uppercase whitespace-nowrap"
-                      >
-                        {item.candidateStatus || '—'}
-                      </td>
-
-                      <td
-                        data-col="accuracy"
-                        className={`py-sm px-sm sm:px-md font-mono text-mono-sm text-right tabular-nums whitespace-nowrap ${
-                          item.accuracyMeasured ? 'text-on-surface' : 'text-on-surface-variant'
-                        } ${getCellAnimClass(changes?.accuracy)}`}
-                      >
-                        {accuracyDisplay}
-                      </td>
-                    </tr>
-
-                    {isExpanded && (
-                      <tr
-                        data-detail-for={item.ticker}
-                        className="bg-surface-container-low"
-                      >
-                        <td
-                          colSpan={COLUMN_COUNT}
-                          data-col="detail"
-                          className="py-md px-sm sm:px-md"
-                        >
-                          <div className="detail-panel-enter space-y-sm max-w-4xl">
-                            {item.reason ? (
-                              <p className="font-body text-body-sm text-on-surface leading-relaxed whitespace-pre-wrap break-words">
-                                {item.reason}
-                              </p>
-                            ) : null}
-
-                            <div className={`font-mono text-mono-sm text-on-surface-variant tabular-nums ${item.reason ? 'border-t border-outline-variant pt-sm' : ''}`}>
-                              SUMBER: {item.source} · DATA: {item.dataStatus} · WAKTU PREDIKSI:{' '}
-                              {item.predictionTimestamp || item.sourceTimestamp}
-                              {item.predictionId ? ` · ID: ${item.predictionId}` : ''}
-                              {item.accuracyMeasured && item.accuracyEvidence.accuracyValidationId
-                                ? ` · VAL: ${item.accuracyEvidence.accuracyValidationId}`
-                                : ''}
-                            </div>
-
-                            <div className="font-body text-body-sm text-muted">
-                              Target harga merupakan estimasi model untuk periode {periodLabel}; bukan hasil yang dijamin.
-                            </div>
-                          </div>
-                        </td>
-                      </tr>
-                    )}
-                  </Fragment>
+                    <td
+                      data-col="accuracy"
+                      className={`py-3 px-4 sm:px-5 font-mono text-[12px] text-right tabular-nums whitespace-nowrap ${
+                        item.accuracyMeasured ? 'text-[#2DD4BF]' : 'text-[#7F8A9C]'
+                      }`}
+                    >
+                      {accuracyDisplay}
+                    </td>
+                  </tr>
                 );
               })
             )}
