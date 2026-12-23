@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type {
   CandidateRow,
   PeriodRankingsMap,
@@ -40,7 +40,8 @@ export interface MonitorPayload {
   updated_at: string | null;
 }
 
-const POLL_MS = 3000;
+const FALLBACK_POLL_MS = 4000;
+const SSE_RECONNECT_MS = 2500;
 const ID_NUM = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 });
 
 function formatDisplayPrice(val: string | number | null | undefined): string {
@@ -178,25 +179,125 @@ export function applyMonitorMeta(base: StatusMeta, monitor: MonitorPayload | nul
 
 export function useMonitorIngest() {
   const [payload, setPayload] = useState<MonitorPayload | null>(null);
+  const lastRevisionRef = useRef<number>(-1);
+
+  const applyPayload = useCallback((data: MonitorPayload | null | undefined) => {
+    if (!data || typeof data !== 'object') return;
+    const rev = typeof data.revision === 'number' ? data.revision : 0;
+    if (lastRevisionRef.current >= 0 && rev < lastRevisionRef.current) return;
+    lastRevisionRef.current = rev;
+    setPayload(data);
+  }, []);
 
   const fetchMonitor = useCallback(async () => {
     try {
       const res = await fetch('/api/monitor', { cache: 'no-store' });
       if (!res.ok) return;
       const data = (await res.json()) as MonitorPayload;
-      setPayload(data);
+      applyPayload(data);
     } catch {
       // Ignore transient network errors; keep current view state
     }
-  }, []);
+  }, [applyPayload]);
 
   useEffect(() => {
+    let active = true;
+    let source: EventSource | null = null;
+    let reconnectTimer: number | null = null;
+    let fallbackTimer: number | null = null;
+    let sseOpen = false;
+
+    const clearTimers = () => {
+      if (reconnectTimer !== null) {
+        window.clearTimeout(reconnectTimer);
+        reconnectTimer = null;
+      }
+      if (fallbackTimer !== null) {
+        window.clearInterval(fallbackTimer);
+        fallbackTimer = null;
+      }
+    };
+
+    const startFallbackPoll = () => {
+      if (fallbackTimer !== null) return;
+      fallbackTimer = window.setInterval(() => {
+        if (active && !sseOpen) {
+          void fetchMonitor();
+        }
+      }, FALLBACK_POLL_MS);
+    };
+
+    const stopFallbackPoll = () => {
+      if (fallbackTimer !== null) {
+        window.clearInterval(fallbackTimer);
+        fallbackTimer = null;
+      }
+    };
+
+    const connectStream = () => {
+      if (!active || typeof EventSource === 'undefined') {
+        startFallbackPoll();
+        return;
+      }
+
+      try {
+        source = new EventSource('/api/monitor/stream');
+
+        source.onopen = () => {
+          sseOpen = true;
+          stopFallbackPoll();
+        };
+
+        const handleUpdate = (event: MessageEvent<string>) => {
+          if (!active) return;
+          try {
+            const parsed = JSON.parse(event.data) as MonitorPayload;
+            applyPayload(parsed);
+          } catch {
+            // Ignore malformed event chunks
+          }
+        };
+
+        source.addEventListener('update', handleUpdate as EventListener);
+        source.onmessage = handleUpdate;
+
+        source.onerror = () => {
+          sseOpen = false;
+          source?.close();
+          source = null;
+          startFallbackPoll();
+          if (active && reconnectTimer === null) {
+            reconnectTimer = window.setTimeout(() => {
+              reconnectTimer = null;
+              connectStream();
+            }, SSE_RECONNECT_MS);
+          }
+        };
+      } catch {
+        sseOpen = false;
+        startFallbackPoll();
+      }
+    };
+
     void fetchMonitor();
-    const timer = window.setInterval(() => {
-      void fetchMonitor();
-    }, POLL_MS);
-    return () => window.clearInterval(timer);
-  }, [fetchMonitor]);
+    connectStream();
+
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        void fetchMonitor();
+        if (!source) connectStream();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+
+    return () => {
+      active = false;
+      clearTimers();
+      document.removeEventListener('visibilitychange', handleVisibility);
+      source?.close();
+      source = null;
+    };
+  }, [applyPayload, fetchMonitor]);
 
   const submitIngest = useCallback(async (body: unknown): Promise<{ ok: boolean; error?: string; accepted?: number; rejected?: number }> => {
     try {

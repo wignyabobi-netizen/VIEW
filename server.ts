@@ -34,6 +34,23 @@ const PASSWORD_HASH = process.env.PASSWORD_HASH || crypto
 
 const PORT = Number(process.env.PORT) || 3000;
 const HOST = '0.0.0.0';
+const monitorClients = new Set<Response>();
+
+function broadcastMonitorUpdate(snapshot = buildMonitorResponse()): void {
+  if (monitorClients.size === 0) return;
+  const payload = `event: update\ndata: ${JSON.stringify(snapshot)}\n\n`;
+  for (const client of monitorClients) {
+    try {
+      if (client.writableEnded || client.destroyed) {
+        monitorClients.delete(client);
+        continue;
+      }
+      client.write(payload);
+    } catch {
+      monitorClients.delete(client);
+    }
+  }
+}
 
 function handleIngest(req: Request, res: Response): void {
   setNoStore(res);
@@ -114,11 +131,13 @@ function handleIngest(req: Request, res: Response): void {
     return;
   }
 
+  const snapshot = buildMonitorResponse();
+  broadcastMonitorUpdate(snapshot);
   res.status(200).json({
     ok: true,
     accepted,
     rejected,
-    ...buildMonitorResponse(),
+    ...snapshot,
   });
 }
 
@@ -153,6 +172,40 @@ async function startServer() {
     res.json(buildMonitorResponse());
   });
 
+  app.get('/api/monitor/stream', (req, res) => {
+    res.status(200);
+    res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-cache, no-transform');
+    res.setHeader('Connection', 'keep-alive');
+    res.setHeader('X-Accel-Buffering', 'no');
+    res.flushHeaders?.();
+
+    const initial = buildMonitorResponse();
+    res.write(`event: update\ndata: ${JSON.stringify(initial)}\n\n`);
+    monitorClients.add(res);
+
+    const heartbeat = setInterval(() => {
+      try {
+        if (res.writableEnded || res.destroyed) {
+          clearInterval(heartbeat);
+          monitorClients.delete(res);
+          return;
+        }
+        res.write(': keepalive\n\n');
+      } catch {
+        clearInterval(heartbeat);
+        monitorClients.delete(res);
+      }
+    }, 20_000);
+
+    const cleanup = () => {
+      clearInterval(heartbeat);
+      monitorClients.delete(res);
+    };
+    req.on('close', cleanup);
+    req.on('error', cleanup);
+  });
+
   app.get('/api/ingest', (_req, res) => {
     setNoStore(res);
     res.json({
@@ -170,13 +223,17 @@ async function startServer() {
     const ticker = typeof req.query.ticker === 'string' ? req.query.ticker : undefined;
     const period = typeof req.query.period === 'string' ? req.query.period : undefined;
     deleteIngested(ticker, period);
-    res.json({ ok: true, ...buildMonitorResponse() });
+    const snapshot = buildMonitorResponse();
+    broadcastMonitorUpdate(snapshot);
+    res.json({ ok: true, ...snapshot });
   });
 
   app.post('/api/clear', (_req, res) => {
     setNoStore(res);
     deleteIngested();
-    res.json({ ok: true, ...buildMonitorResponse() });
+    const snapshot = buildMonitorResponse();
+    broadcastMonitorUpdate(snapshot);
+    res.json({ ok: true, ...snapshot });
   });
 
   app.post('/api/activity', (req, res) => {
@@ -188,7 +245,9 @@ async function startServer() {
         return;
       }
       updateActivities(cleaned, { replace: req.query.replace === 'true' });
-      res.json({ ok: true, ...buildMonitorResponse() });
+      const snapshot = buildMonitorResponse();
+      broadcastMonitorUpdate(snapshot);
+      res.json({ ok: true, ...snapshot });
       return;
     }
     const body = req.body as Record<string, unknown> | undefined;
@@ -198,13 +257,17 @@ async function startServer() {
       return;
     }
     updateActivities(input, { replace: body?.replace === true });
-    res.json({ ok: true, ...buildMonitorResponse() });
+    const snapshot = buildMonitorResponse();
+    broadcastMonitorUpdate(snapshot);
+    res.json({ ok: true, ...snapshot });
   });
 
   app.delete('/api/activity', (_req, res) => {
     setNoStore(res);
     updateActivities([], { replace: true });
-    res.json({ ok: true, ...buildMonitorResponse() });
+    const snapshot = buildMonitorResponse();
+    broadcastMonitorUpdate(snapshot);
+    res.json({ ok: true, ...snapshot });
   });
 
   // Endpoint verifikasi password untuk password overlay
