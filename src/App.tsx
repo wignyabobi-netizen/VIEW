@@ -35,7 +35,7 @@ export default function App() {
   return (
     <div className="min-h-dvh flex flex-col app-backdrop text-on-background p-3 sm:p-6 lg:p-8">
       <ViewAccessOverlay onVerify={verifyPasswordAsync} />
-      <div className="w-full max-w-[1440px] mx-auto min-w-0 flex-1 rounded-[4px] border border-white/[0.1] bg-[#040406] overflow-hidden flex flex-col">
+      <div className="w-full max-w-[1440px] mx-auto min-w-0 flex-1 rounded-[4px] border border-[#1A1A20] bg-[#050506] overflow-hidden flex flex-col">
         <TerminalHeader meta={displayMeta} opencodeActivities={monitor.activities} />
         <RankingTable
           rows={displayRows}

@@ -33,7 +33,7 @@ export function OpencodeActivityBox({ activities = [] }: OpencodeActivityBoxProp
       aria-label="Aktivitas"
       className="col-span-2 sm:col-span-1 flex items-center gap-1.5 whitespace-nowrap min-w-0 max-w-full sm:max-w-80"
     >
-      <span className="font-label text-[11px] font-medium tracking-[0.04em] text-[#7F7F9C] shrink-0">
+      <span className="font-label text-[11px] font-medium tracking-[0.04em] text-[#CBD5E1] shrink-0">
         Aktivitas
       </span>
 
@@ -41,7 +41,7 @@ export function OpencodeActivityBox({ activities = [] }: OpencodeActivityBoxProp
         id="hdr-opencode"
         title={latestTitle ?? undefined}
         className={`font-mono text-[11.5px] font-medium truncate min-w-0 ${
-          latestTitle ? 'text-[#EDE9FE]' : 'text-[#C4B5FD]/80'
+          latestTitle ? 'text-white' : 'text-[#EDE9FE]'
         }`}
       >
         {latestTitle ?? 'Belum ada aktivitas'}
