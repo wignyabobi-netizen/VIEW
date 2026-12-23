@@ -1,80 +1,49 @@
 import { RankingTable } from './components/RankingTable';
 import { TerminalHeader } from './components/TerminalHeader';
 import { ViewAccessOverlay } from './components/ViewAccessOverlay';
+import { applyMonitorMeta, useMonitorIngest } from './hooks/useMonitorIngest';
 import { useSahamData } from './hooks/useSahamData';
 
-function getOpencodeActivities(meta: any): readonly string[] {
-  const activities: string[] = [];
-  if (meta.supervisor_status) {
-    activities.push(`Supervisor: ${meta.supervisor_status}`);
-  }
-  if (meta.runtime_status) {
-    activities.push(`Runtime: ${meta.runtime_status}`);
-  }
-  if (meta.streamConnectionStatus) {
-    activities.push(`Stream: ${meta.streamConnectionStatus}`);
-  }
-  if (meta.dataStatus) {
-    activities.push(`Data: ${meta.dataStatus}`);
-  }
-  return activities;
-}
-
 export default function App() {
-  const {
-    meta,
-    activeRows,
-    activePeriodStats,
-    periodCounts,
-    selectedPeriod,
-    setSelectedPeriod,
-    cellChanges,
-    rowChanges,
-    loadSymbolDetail,
-  } = useSahamData();
+  const { meta, activeRows, activePeriodStats, periodCounts, selectedPeriod, setSelectedPeriod } =
+    useSahamData();
+  const monitor = useMonitorIngest();
 
-  const opencodeActivities = getOpencodeActivities(meta);
+  const displayRows = monitor.hasAnyRows ? monitor.rankingsByPeriod[selectedPeriod] : activeRows;
+  const displayPeriodStats = monitor.hasAnyRows
+    ? monitor.statsByPeriod[selectedPeriod]
+    : activePeriodStats;
+  const displayCounts = monitor.hasAnyRows ? monitor.counts : periodCounts;
+  const displayMeta = applyMonitorMeta(meta, monitor.monitorPayload);
 
-  // Server-side validation: onVerify memeriksa password terhadap
-  // environment variable di server. Password yang benar: duapuluhsatu.
-  // Frontend tidak pernah melihat password atau hash sebenarnya.
   const verifyPasswordAsync = async (password: string): Promise<boolean> => {
     try {
       const res = await fetch('/api/auth/verify-password', {
         method: 'POST',
         headers: {
-          'Content-Type': 'application/x-www-form-urlencoded',
+          'Content-Type': 'application/json',
         },
-        body: new URLSearchParams({ password }),
+        body: JSON.stringify({ password }),
       });
       const data = await res.json();
       return data.valid === true;
-    } catch (err) {
-      console.error('Password validation error:', err);
+    } catch {
       return false;
     }
   };
 
   return (
-    <div className="min-h-dvh flex flex-col bg-background text-on-background p-sm sm:p-xl">
-      <ViewAccessOverlay
-      onVerify={verifyPasswordAsync}
-      onUnlocked={() => {}}
-    />
-      <div className="w-full min-w-0 flex-1 border border-outline bg-surface flex flex-col">
-        <TerminalHeader meta={meta} opencodeActivities={opencodeActivities} />
+    <div className="min-h-dvh flex flex-col app-backdrop text-on-background p-3 sm:p-6 lg:p-8">
+      <ViewAccessOverlay onVerify={verifyPasswordAsync} />
+      <div className="w-full max-w-[1440px] mx-auto min-w-0 flex-1 rounded-[4px] border border-white/[0.1] bg-[#040406] overflow-hidden flex flex-col">
+        <TerminalHeader meta={displayMeta} opencodeActivities={monitor.activities} />
         <RankingTable
-          rows={activeRows}
+          rows={displayRows}
           selectedPeriod={selectedPeriod}
           onSelectPeriod={setSelectedPeriod}
-          periodCounts={periodCounts}
-          meta={meta}
-          periodStats={activePeriodStats}
-          cellChanges={cellChanges}
-          rowChanges={rowChanges}
-          onExpandSymbol={(symbol) => {
-            void loadSymbolDetail(symbol);
-          }}
+          periodCounts={displayCounts}
+          meta={displayMeta}
+          periodStats={displayPeriodStats}
         />
       </div>
     </div>

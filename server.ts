@@ -1,4 +1,4 @@
-import express from 'express';
+import express, { type Request, type Response } from 'express';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -12,13 +12,21 @@ import rankingDetailHandler from './api/ranking_detail.js';
 import rankingStreamHandler from './api/ranking_stream.js';
 import systemStatusHandler from './api/system_status.js';
 import internalEventsHandler from './api/internal_events.js';
+import {
+  buildMonitorResponse,
+  deleteIngested,
+  INGEST_SCHEMA_DOC,
+  parseFlexibleTextRows,
+  updateActivities,
+  updateMeta,
+  upsertRows,
+} from './api/_lib/ingestStore.js';
+import { setNoStore } from './api/_lib/http.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-// Password validasi: hash SHA-256 dari password 'duapuluhsatu'
-// Disimpan di environment variable PASSWORD_HASH untuk keamanan.
-// Jangan pernah menyetel PASSWORD_HASH ke nilai mentah di produksi.
+// Password validasi: disimpan di environment variable PASSWORD_HASH di produksi.
 const PASSWORD_HASH = process.env.PASSWORD_HASH || crypto
   .createHash('sha256')
   .update('duapuluhsatu')
@@ -27,12 +35,100 @@ const PASSWORD_HASH = process.env.PASSWORD_HASH || crypto
 const PORT = Number(process.env.PORT) || 3000;
 const HOST = '0.0.0.0';
 
+function handleIngest(req: Request, res: Response): void {
+  setNoStore(res);
+  const body = req.body;
+
+  let accepted = 0;
+  let rejected = 0;
+
+  if (typeof body === 'string') {
+    let trimmed = body.trim();
+    if (trimmed.startsWith('```')) {
+      trimmed = trimmed
+        .replace(/^```[a-zA-Z0-9_-]*\s*\r?\n?/, '')
+        .replace(/\r?\n?```\s*$/, '')
+        .trim();
+    }
+    if (!trimmed) {
+      res.status(400).json({ ok: false, error: 'Body kosong.' });
+      return;
+    }
+    let parsedJson: unknown = null;
+    if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
+      try {
+        parsedJson = JSON.parse(trimmed);
+      } catch {
+        parsedJson = null;
+      }
+    }
+    if (parsedJson !== null) {
+      req.body = parsedJson;
+      handleIngest(req, res);
+      return;
+    }
+    const textRows = parseFlexibleTextRows(trimmed);
+    if (textRows.length > 0) {
+      const result = upsertRows(textRows, { replace: req.query.replace === 'true' });
+      accepted = result.accepted;
+      rejected = result.rejected;
+    } else {
+      updateActivities(trimmed);
+    }
+  } else if (Array.isArray(body)) {
+    const result = upsertRows(body, { replace: req.query.replace === 'true' });
+    accepted = result.accepted;
+    rejected = result.rejected;
+  } else if (body && typeof body === 'object') {
+    const rec = body as Record<string, unknown>;
+    const replace = rec.replace === true || rec.mode === 'replace' || req.query.replace === 'true';
+
+    let rowsInput: unknown[] | null = null;
+    if (Array.isArray(rec.rows)) rowsInput = rec.rows;
+    else if (Array.isArray(rec.ranking)) rowsInput = rec.ranking;
+    else if (Array.isArray(rec.items)) rowsInput = rec.items;
+    else if (Array.isArray(rec.data)) rowsInput = rec.data;
+    else if (typeof rec.text === 'string') rowsInput = parseFlexibleTextRows(rec.text);
+    else if (typeof rec.markdown === 'string') rowsInput = parseFlexibleTextRows(rec.markdown);
+    else if (typeof rec.csv === 'string') rowsInput = parseFlexibleTextRows(rec.csv);
+    else if (Object.keys(rec).some((k) => !['activity', 'activities', 'aktivitas', 'meta', 'replace', 'mode', 'replace_activities'].includes(k.toLowerCase()))) {
+      rowsInput = [rec];
+    }
+
+    if (rowsInput) {
+      const result = upsertRows(rowsInput, { replace });
+      accepted = result.accepted;
+      rejected = result.rejected;
+    }
+
+    if ('activity' in rec || 'activities' in rec || 'aktivitas' in rec) {
+      const actInput = rec.activities ?? rec.activity ?? rec.aktivitas;
+      updateActivities(actInput, { replace: rec.replace_activities === true });
+    }
+
+    if (rec.meta && typeof rec.meta === 'object') {
+      updateMeta(rec.meta);
+    }
+  } else {
+    res.status(400).json({ ok: false, error: 'Kirim JSON object, array, CSV, atau tabel Markdown.' });
+    return;
+  }
+
+  res.status(200).json({
+    ok: true,
+    accepted,
+    rejected,
+    ...buildMonitorResponse(),
+  });
+}
+
 async function startServer() {
   const app = express();
 
-// Middleware untuk parsing JSON body
-// Wajib ada sebelum endpoint membaca req.body
-app.use(express.json());
+  // Support JSON, form-urlencoded, and plain text / CSV / Markdown from Claude Code
+  app.use(express.json({ limit: '256kb' }));
+  app.use(express.urlencoded({ extended: true, limit: '256kb' }));
+  app.use(express.text({ type: ['text/plain', 'text/csv', 'text/markdown'], limit: '256kb' }));
 
   app.get('/api/ping', (req, res) => pingHandler(req, res));
   app.get('/api/health', (req, res) => healthHandler(req, res));
@@ -51,20 +147,79 @@ app.use(express.json());
   app.get('/api/data', (req, res) => dataHandler(req, res));
   app.get('/data.json', (req, res) => dataHandler(req, res));
 
+  // Effortless Claude Code ingestion endpoints (JSON, CSV, Markdown table, or plain text)
+  app.get('/api/monitor', (_req, res) => {
+    setNoStore(res);
+    res.json(buildMonitorResponse());
+  });
+
+  app.get('/api/ingest', (_req, res) => {
+    setNoStore(res);
+    res.json({
+      ...buildMonitorResponse(),
+      schema: INGEST_SCHEMA_DOC,
+    });
+  });
+
+  app.post('/api/ingest', handleIngest);
+  app.post('/api/rows', handleIngest);
+  app.post('/api/table', handleIngest);
+
+  app.delete('/api/ingest', (req, res) => {
+    setNoStore(res);
+    const ticker = typeof req.query.ticker === 'string' ? req.query.ticker : undefined;
+    const period = typeof req.query.period === 'string' ? req.query.period : undefined;
+    deleteIngested(ticker, period);
+    res.json({ ok: true, ...buildMonitorResponse() });
+  });
+
+  app.post('/api/clear', (_req, res) => {
+    setNoStore(res);
+    deleteIngested();
+    res.json({ ok: true, ...buildMonitorResponse() });
+  });
+
+  app.post('/api/activity', (req, res) => {
+    setNoStore(res);
+    if (typeof req.body === 'string') {
+      const cleaned = req.body.trim();
+      if (!cleaned) {
+        res.status(400).json({ ok: false, error: 'Judul aktivitas kosong.' });
+        return;
+      }
+      updateActivities(cleaned, { replace: req.query.replace === 'true' });
+      res.json({ ok: true, ...buildMonitorResponse() });
+      return;
+    }
+    const body = req.body as Record<string, unknown> | undefined;
+    const input = body?.titles ?? body?.activities ?? body?.title ?? body?.activity ?? body?.aktivitas;
+    if (input === undefined) {
+      res.status(400).json({ ok: false, error: 'Kirim field "title", "titles", atau text/plain.' });
+      return;
+    }
+    updateActivities(input, { replace: body?.replace === true });
+    res.json({ ok: true, ...buildMonitorResponse() });
+  });
+
+  app.delete('/api/activity', (_req, res) => {
+    setNoStore(res);
+    updateActivities([], { replace: true });
+    res.json({ ok: true, ...buildMonitorResponse() });
+  });
+
   // Endpoint verifikasi password untuk password overlay
   app.post('/api/auth/verify-password', (req, res) => {
-    const { password } = req.body;
+    const password = typeof req.body?.password === 'string' ? req.body.password : '';
     if (!password) {
       return res.status(400).json({ valid: false, error: 'Password wajib diisi' });
     }
     const providedHash = crypto.createHash('sha256').update(password).digest('hex');
     if (providedHash === PASSWORD_HASH) {
-      // Set session cookie valid 24 jam
       res.cookie('session_auth', 'true', {
         httpOnly: true,
         secure: process.env.NODE_ENV === 'production',
         sameSite: 'lax',
-        maxAge: 24 * 60 * 60 * 1000, // 24 hours
+        maxAge: 24 * 60 * 60 * 1000,
         path: '/',
       });
       return res.json({ valid: true });

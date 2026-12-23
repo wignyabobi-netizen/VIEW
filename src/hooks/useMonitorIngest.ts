@@ -40,7 +40,7 @@ export interface MonitorPayload {
   updated_at: string | null;
 }
 
-const POLL_MS = 5000;
+const POLL_MS = 3000;
 const ID_NUM = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 });
 
 function formatDisplayPrice(val: string | number | null | undefined): string {
@@ -171,6 +171,8 @@ export function applyMonitorMeta(base: StatusMeta, monitor: MonitorPayload | nul
     streamConnectionStatus: (override.streamStatus as StatusMeta['streamConnectionStatus']) || (hasRows ? 'CONNECTED' : base.streamConnectionStatus),
     marketStatus: (override.marketStatus as StatusMeta['marketStatus']) || base.marketStatus,
     dataStatus: (override.dataStatus as StatusMeta['dataStatus']) || (hasRows ? 'LIVE_VERIFIED' : base.dataStatus),
+    coverage: hasRows ? null : base.coverage,
+    lastError: hasRows ? null : base.lastError,
   };
 }
 

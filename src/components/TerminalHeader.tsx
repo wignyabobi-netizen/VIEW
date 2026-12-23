@@ -1,10 +1,7 @@
 import { OpencodeActivityBox } from './OpencodeActivityBox';
-import { getDataSourceLabel } from '../data/normalizers';
 import type {
   CanonicalDataStatus,
-  DataSourceMode,
   StatusMeta,
-  StreamConnectionStatus,
   SupervisorStatus,
 } from '../types/ranking';
 
@@ -14,137 +11,74 @@ interface TerminalHeaderProps {
 }
 
 function getSupervisorClass(status: SupervisorStatus): string {
-  if (status === 'RUNNING') return 'text-primary';
-  if (status === 'STOPPED') return 'text-status-down';
-  return 'text-on-surface-variant';
-}
-
-function getStreamClass(status: StreamConnectionStatus): string {
-  if (status === 'CONNECTED') return 'text-status-up';
-  if (status === 'OFFLINE' || status === 'DISCONNECTED') return 'text-status-down';
-  return 'text-primary';
+  if (status === 'RUNNING') return 'text-[#34D399]';
+  if (status === 'STOPPED') return 'text-[#FB7185]';
+  return 'text-[#CBD5E1]';
 }
 
 function getDataClass(status: CanonicalDataStatus): string {
-  if (status === 'LIVE_VERIFIED') return 'text-status-up';
+  if (status === 'LIVE_VERIFIED') return 'text-[#34D399]';
   if (status === 'STALE' || status === 'INVALID' || status === 'UNAVAILABLE') {
-    return 'text-status-down';
+    return 'text-[#FB7185]';
   }
-  return 'text-on-surface';
-}
-
-function getOriginClass(mode: DataSourceMode, dataStatus: CanonicalDataStatus): string {
-  if (dataStatus === 'STALE' || mode === 'STALE') return 'text-status-down';
-  if (mode === 'LIVE_API') return 'text-status-up';
-  if (mode === 'STATIC_EXPORT') return 'text-primary';
-  return 'text-on-surface-variant';
+  return 'text-[#F1F5F9]';
 }
 
 export function TerminalHeader({ meta, opencodeActivities = [] }: TerminalHeaderProps) {
-  const originLabel = getDataSourceLabel(meta);
-  const displayTimestamp =
-    meta.rankingUpdatedAt !== '—'
-      ? meta.rankingUpdatedAt
-      : meta.sourceTimestamp !== '—'
-        ? meta.sourceTimestamp
-        : meta.exportMeta?.exportedAt ?? '—';
-
   return (
-    <header className="sticky top-0 z-20 bg-background border-b border-outline px-md sm:px-lg py-sm sm:py-md">
-      <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-x-lg gap-y-sm min-w-0">
-        <div className="flex items-center gap-sm min-w-0">
-          <span className="inline-block w-xs h-md bg-primary shrink-0" aria-hidden="true" />
-          <h1 className="font-headline text-headline-md text-on-surface uppercase tracking-wider truncate">
+    <header className="sticky top-0 z-20 bg-black/95 backdrop-blur-md border-b border-white/[0.1] px-4 sm:px-6 py-4">
+      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3.5 min-w-0">
+        <div className="flex items-center gap-3 min-w-0 shrink-0">
+          <div
+            className="w-1.5 h-5 rounded-[1px] bg-gradient-to-b from-[#A78BFA] to-[#6366F1] shrink-0"
+            aria-hidden="true"
+          />
+          <h1 className="font-headline text-[16px] sm:text-[17px] font-bold text-[#F8FAFC] tracking-[0.06em] whitespace-nowrap">
             VIEW
           </h1>
         </div>
 
-        <div className="grid grid-cols-2 gap-x-md gap-y-xs sm:flex sm:flex-wrap sm:items-center font-mono text-mono-sm tabular-nums min-w-0">
-          <div className="col-span-2 sm:col-span-1 flex items-center gap-xs whitespace-nowrap min-w-0">
-            <span className="font-label text-label-sm text-on-surface-variant uppercase shrink-0">
-              MODE:
-            </span>
-            <span
-              id="hdr-origin"
-              className={`${getOriginClass(meta.dataSourceMode, meta.dataStatus)} uppercase truncate`}
-            >
-              {originLabel}
-            </span>
-          </div>
-
-          <span className="hidden sm:inline text-outline" aria-hidden="true">
-            |
-          </span>
-
-          <div className="flex items-center gap-xs whitespace-nowrap min-w-0">
-            <span className="font-label text-label-sm text-on-surface-variant uppercase shrink-0">
-              STATUS:
+        <div className="grid grid-cols-2 gap-x-4 gap-y-2 sm:flex sm:flex-wrap sm:items-center font-mono text-[11.5px] tabular-nums min-w-0">
+          <div className="flex items-center gap-1.5 whitespace-nowrap min-w-0">
+            <span className="font-label text-[11px] font-medium tracking-[0.04em] text-[#7E8299] shrink-0">
+              Status
             </span>
             <span
               id="hdr-status"
-              className={`${getSupervisorClass(meta.supervisorStatus)} uppercase truncate`}
+              className={`${getSupervisorClass(meta.supervisorStatus)} font-medium truncate`}
             >
               {meta.supervisorStatus}
             </span>
           </div>
 
-          <span className="hidden sm:inline text-outline" aria-hidden="true">
-            |
+          <span className="hidden sm:inline text-white/[0.15]" aria-hidden="true">
+            ·
           </span>
 
-          <div className="flex items-center gap-xs whitespace-nowrap min-w-0">
-            <span className="font-label text-label-sm text-on-surface-variant uppercase shrink-0">
-              STREAM:
+          <div className="flex items-center gap-1.5 whitespace-nowrap min-w-0">
+            <span className="font-label text-[11px] font-medium tracking-[0.04em] text-[#7E8299] shrink-0">
+              Market
             </span>
-            <span
-              id="hdr-stream"
-              className={`${getStreamClass(meta.streamConnectionStatus)} uppercase truncate`}
-            >
-              {meta.streamConnectionStatus}
-            </span>
-          </div>
-
-          <span className="hidden sm:inline text-outline" aria-hidden="true">
-            |
-          </span>
-
-          <div className="flex items-center gap-xs whitespace-nowrap min-w-0">
-            <span className="font-label text-label-sm text-on-surface-variant uppercase shrink-0">
-              MARKET:
-            </span>
-            <span id="hdr-market" className="text-on-surface uppercase truncate">
+            <span id="hdr-market" className="text-[#E2E8F0] font-medium truncate">
               {meta.marketStatus}
             </span>
           </div>
 
-          <span className="hidden sm:inline text-outline" aria-hidden="true">
-            |
+          <span className="hidden sm:inline text-white/[0.15]" aria-hidden="true">
+            ·
           </span>
 
-          <div className="flex items-center gap-xs whitespace-nowrap min-w-0">
-            <span className="font-label text-label-sm text-on-surface-variant uppercase shrink-0">
-              DATA:
+          <div className="flex items-center gap-1.5 whitespace-nowrap min-w-0">
+            <span className="font-label text-[11px] font-medium tracking-[0.04em] text-[#7E8299] shrink-0">
+              Data
             </span>
-            <span id="hdr-data" className={`${getDataClass(meta.dataStatus)} uppercase truncate`}>
+            <span id="hdr-data" className={`${getDataClass(meta.dataStatus)} font-medium truncate`}>
               {meta.dataStatus}
             </span>
           </div>
 
-          <span className="hidden sm:inline text-outline" aria-hidden="true">
-            |
-          </span>
-
-          <div className="col-span-2 sm:col-span-1 flex items-center gap-xs whitespace-nowrap min-w-0">
-            <span className="font-label text-label-sm text-on-surface-variant uppercase shrink-0">
-              LAST UPDATE:
-            </span>
-            <span id="hdr-timestamp" className="text-on-surface-variant uppercase truncate">
-              {displayTimestamp}
-            </span>
-          </div>
-
-          <span className="hidden sm:inline text-outline" aria-hidden="true">
-            |
+          <span className="hidden sm:inline text-white/[0.15]" aria-hidden="true">
+            ·
           </span>
 
           <OpencodeActivityBox activities={opencodeActivities} />

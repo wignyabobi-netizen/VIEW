@@ -28,7 +28,13 @@ let cachedState: {
     score: number;
     accuracy: number;
     risk_reward: number;
-  }>> | null = null;
+  }>> | null;
+} = {
+  horizon: '',
+  timestamp: '',
+  version: '',
+  status: 'OK',
+  ranking_by_period: null,
 };
 
 // Muat state dari cache file jika ada
