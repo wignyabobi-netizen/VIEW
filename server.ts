@@ -2,7 +2,6 @@ import express, { type Request, type Response } from 'express';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import crypto from 'crypto';
 import dataHandler from './api/data.js';
 import healthHandler from './api/health.js';
 import marketStatusHandler from './api/market_status.js';
@@ -25,12 +24,6 @@ import { setNoStore } from './api/_lib/http.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-
-// Password validasi: disimpan di environment variable PASSWORD_HASH di produksi.
-const PASSWORD_HASH = process.env.PASSWORD_HASH || crypto
-  .createHash('sha256')
-  .update('duapuluhsatu')
-  .digest('hex');
 
 const PORT = Number(process.env.PORT) || 3000;
 const HOST = '0.0.0.0';
@@ -268,26 +261,6 @@ async function startServer() {
     const snapshot = buildMonitorResponse();
     broadcastMonitorUpdate(snapshot);
     res.json({ ok: true, ...snapshot });
-  });
-
-  // Endpoint verifikasi password untuk password overlay
-  app.post('/api/auth/verify-password', (req, res) => {
-    const password = typeof req.body?.password === 'string' ? req.body.password : '';
-    if (!password) {
-      return res.status(400).json({ valid: false, error: 'Password wajib diisi' });
-    }
-    const providedHash = crypto.createHash('sha256').update(password).digest('hex');
-    if (providedHash === PASSWORD_HASH) {
-      res.cookie('session_auth', 'true', {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === 'production',
-        sameSite: 'lax',
-        maxAge: 24 * 60 * 60 * 1000,
-        path: '/',
-      });
-      return res.json({ valid: true });
-    }
-    return res.json({ valid: false });
   });
 
   const isProd = process.env.NODE_ENV === 'production';

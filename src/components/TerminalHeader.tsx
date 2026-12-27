@@ -1,88 +1,14 @@
-import { OpencodeActivityBox } from './OpencodeActivityBox';
-import type {
-  CanonicalDataStatus,
-  StatusMeta,
-  SupervisorStatus,
-} from '../types/ranking';
-
-interface TerminalHeaderProps {
-  meta: StatusMeta;
-  opencodeActivities?: readonly string[];
-}
-
-function getSupervisorClass(status: SupervisorStatus): string {
-  if (status === 'RUNNING') return 'text-[#6EE7B7]';
-  if (status === 'STOPPED') return 'text-[#FDA4AF]';
-  return 'text-[#E2E8F0]';
-}
-
-function getDataClass(status: CanonicalDataStatus): string {
-  if (status === 'LIVE_VERIFIED') return 'text-[#6EE7B7]';
-  if (status === 'STALE' || status === 'INVALID' || status === 'UNAVAILABLE') {
-    return 'text-[#FDA4AF]';
-  }
-  return 'text-[#F1F5F9]';
-}
-
-export function TerminalHeader({ meta, opencodeActivities = [] }: TerminalHeaderProps) {
+export function TerminalHeader() {
   return (
     <header className="sticky top-0 z-20 bg-[#050506]/95 backdrop-blur-md border-b border-[#1A1A20] px-4 sm:px-6 py-4">
-      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3.5 min-w-0">
-        <div className="flex items-center gap-3 min-w-0 shrink-0">
-          <div
-            className="w-1.5 h-5 rounded-[1px] bg-gradient-to-b from-[#C4B5FD] to-[#8B5CF6] shrink-0"
-            aria-hidden="true"
-          />
-          <h1 className="font-headline text-[16px] sm:text-[17px] font-bold text-white tracking-[0.06em] whitespace-nowrap">
-            VIEW
-          </h1>
-        </div>
-
-        <div className="grid grid-cols-2 gap-x-4 gap-y-2 sm:flex sm:flex-wrap sm:items-center font-mono text-[11.5px] tabular-nums min-w-0">
-          <div className="flex items-center gap-1.5 whitespace-nowrap min-w-0">
-            <span className="font-label text-[11px] font-medium tracking-[0.04em] text-[#CBD5E1] shrink-0">
-              Status
-            </span>
-            <span
-              id="hdr-status"
-              className={`${getSupervisorClass(meta.supervisorStatus)} font-medium truncate`}
-            >
-              {meta.supervisorStatus}
-            </span>
-          </div>
-
-          <span className="hidden sm:inline text-[#3F4250]" aria-hidden="true">
-            ·
-          </span>
-
-          <div className="flex items-center gap-1.5 whitespace-nowrap min-w-0">
-            <span className="font-label text-[11px] font-medium tracking-[0.04em] text-[#CBD5E1] shrink-0">
-              Market
-            </span>
-            <span id="hdr-market" className="text-[#F1F5F9] font-medium truncate">
-              {meta.marketStatus}
-            </span>
-          </div>
-
-          <span className="hidden sm:inline text-[#3F4250]" aria-hidden="true">
-            ·
-          </span>
-
-          <div className="flex items-center gap-1.5 whitespace-nowrap min-w-0">
-            <span className="font-label text-[11px] font-medium tracking-[0.04em] text-[#CBD5E1] shrink-0">
-              Data
-            </span>
-            <span id="hdr-data" className={`${getDataClass(meta.dataStatus)} font-medium truncate`}>
-              {meta.dataStatus}
-            </span>
-          </div>
-
-          <span className="hidden sm:inline text-[#3F4250]" aria-hidden="true">
-            ·
-          </span>
-
-          <OpencodeActivityBox activities={opencodeActivities} />
-        </div>
+      <div className="flex items-center gap-3 min-w-0">
+        <div
+          className="w-1.5 h-5 rounded-[1px] bg-gradient-to-b from-[#C4B5FD] to-[#8B5CF6] shrink-0"
+          aria-hidden="true"
+        />
+        <h1 className="font-headline text-[16px] sm:text-[17px] font-bold text-white tracking-[0.06em] whitespace-nowrap">
+          SAHAM INTELLIGENCE
+        </h1>
       </div>
     </header>
   );
