@@ -92,6 +92,9 @@
     font-family: "DM Sans", sans-serif;
     overflow-x: hidden;
     -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior-y: none;
+    touch-action: manipulation;
   }
 
   * {

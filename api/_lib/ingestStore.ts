@@ -129,7 +129,7 @@ function getByAliases(r: Record<string, unknown>, aliases: string[]): unknown {
   return undefined;
 }
 
-export function normalizeRowInput(raw: unknown): IngestedRowInput | null {
+export function normalizeRowInput(raw: unknown, defaultPeriod: PredictionPeriod = '1D'): IngestedRowInput | null {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
   const r = raw as Record<string, unknown>;
 
@@ -141,7 +141,7 @@ export function normalizeRowInput(raw: unknown): IngestedRowInput | null {
   const period =
     normalizePeriodInput(
       getByAliases(r, ['period', 'prediction_period', 'prediksi', 'horizon', 'timeframe', 'periode', 'p'])
-    ) ?? '1D';
+    ) ?? defaultPeriod;
 
   const companyName = cleanString(
     getByAliases(r, ['company_name', 'companyname', 'nama_perusahaan', 'emiten', 'name']),
@@ -300,22 +300,45 @@ export function parseFlexibleTextRows(text: string): unknown[] {
 
     if (cells.length < 3) continue;
 
-    // Detect 8-col (includes ticker) vs 7-col (Prediksi, Harga beli, Harga jual, Skor, Kekuatan bukti, Status, Keakuratan)
+    // Detect 8-col (includes both ticker & period) vs 7-col (either Nama saham..Keakuratan or legacy Prediksi..Keakuratan)
     const startsWithPeriod = normalizePeriodInput(cells[0]) !== null;
-    if (cells.length >= 8 || !startsWithPeriod) {
+    if (cells.length >= 8) {
+      if (normalizePeriodInput(cells[1]) !== null) {
+        parsed.push({
+          ticker: cells[0],
+          period: cells[1],
+          buy_price: cells[2],
+          sell_price: cells[3],
+          score: cells[4],
+          evidence_strength: cells[5],
+          status: cells[6],
+          accuracy: cells[7],
+        });
+      } else {
+        parsed.push({
+          ticker: cells[0],
+          buy_price: cells[1],
+          sell_price: cells[2],
+          score: cells[3],
+          evidence_strength: cells[4],
+          status: cells[5],
+          accuracy: cells[6],
+          period: cells[7],
+        });
+      }
+    } else if (startsWithPeriod) {
       parsed.push({
-        ticker: cells[0],
-        period: cells[1],
-        buy_price: cells[2],
-        sell_price: cells[3],
-        score: cells[4],
-        evidence_strength: cells[5],
-        status: cells[6],
-        accuracy: cells[7],
+        period: cells[0],
+        buy_price: cells[1],
+        sell_price: cells[2],
+        score: cells[3],
+        evidence_strength: cells[4],
+        status: cells[5],
+        accuracy: cells[6],
       });
     } else {
       parsed.push({
-        period: cells[0],
+        ticker: cells[0],
         buy_price: cells[1],
         sell_price: cells[2],
         score: cells[3],
@@ -377,13 +400,13 @@ export function getMonitorState(): MonitorStoreState {
 
 export function upsertRows(
   inputs: unknown[],
-  options: { replace?: boolean } = {}
+  options: { replace?: boolean; defaultPeriod?: PredictionPeriod } = {}
 ): { accepted: number; rejected: number; state: MonitorStoreState } {
   const validRows: IngestedRowInput[] = [];
   let rejected = 0;
 
   for (const item of inputs.slice(0, MAX_ROWS)) {
-    const normalized = normalizeRowInput(item);
+    const normalized = normalizeRowInput(item, options.defaultPeriod ?? '1D');
     if (normalized) {
       validRows.push(normalized);
     } else {
@@ -536,13 +559,18 @@ export function buildMonitorResponse() {
 
 export const INGEST_SCHEMA_DOC = {
   endpoints: {
-    ingest: 'POST /api/ingest (alias: /api/rows, /api/table) — terima JSON object, JSON array, { rows, activity, meta, replace }, atau text/plain / CSV / tabel Markdown',
-    activity: 'POST /api/activity — terima { "title": "..." }, { "titles": [...] }, atau text/plain',
+    ingest: 'POST /api/ingest (alias: /api/rows, /api/table) — terima JSON object, JSON array, object per periode ({ "1D": [...], "1W": [...], "1M": [...], "1Y": [...] }), wrapper { period, rows, activity, meta, replace }, atau text/plain / CSV / TSV / titik koma / tabel Markdown (termasuk code fence)',
+    live_stream: 'GET /api/monitor/stream — Server-Sent Events (event: update) untuk push real-time ke layar tanpa reload',
+    activity: 'POST /api/activity — terima { "title": "..." }, { "titles": [...] }, { "aktivitas": "..." }, atau text/plain',
     read: 'GET /api/monitor',
-    clear: 'DELETE /api/ingest (atau POST /api/clear)',
+    clear: 'DELETE /api/ingest (opsional ?ticker=...&period=...) atau POST /api/clear',
+  },
+  query_params: {
+    period: 'opsional (1D | 1W | 1M | 1Y | 1 hari | 1 minggu | 1 bulan | 1 tahun) — tab default untuk semua baris yang tidak mencantumkan period',
+    replace: 'true — ganti seluruh isi tabel',
   },
   columns_order_for_csv_or_markdown: [
-    'prediksi',
+    'nama_saham',
     'harga_beli',
     'harga_jual',
     'skor',
@@ -551,15 +579,14 @@ export const INGEST_SCHEMA_DOC = {
     'keakuratan',
   ],
   fields: {
-    ticker: 'string (opsional, untuk upsert/dedupe internal) — alias: symbol, kode',
-    period: "'1D' | '1W' | '1M' | '1Y' (default: '1D') — alias: prediksi, horizon, timeframe, periode, p",
+    ticker: 'string (kolom Nama saham) — alias: symbol, nama_saham, saham, kode, code, emiten_code',
+    period: "'1D' | '1W' | '1M' | '1Y' (tab periode, default: '1D' atau query ?period=) — alias: prediksi, horizon, timeframe, periode, p",
     buy_price: 'number | string — alias: harga_beli, buy, entry, beli, b',
     sell_price: 'number | string — alias: harga_jual, sell, target, exit, jual, s',
     score: 'number — alias: skor, nilai, rating, confidence',
     evidence_strength: 'string — alias: kekuatan_bukti, evidence, bukti, strength',
     status: 'string — alias: state, kondisi',
     accuracy: 'number | string — alias: keakuratan, akurasi, acc, winrate',
-    activity: 'string | string[] (opsional) — judul untuk kolom Aktivitas di header',
     replace: 'boolean (opsional) — true untuk mengganti seluruh isi tabel',
     text: 'string (opsional) — string CSV atau tabel Markdown langsung',
   },

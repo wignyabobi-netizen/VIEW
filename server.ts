@@ -15,6 +15,7 @@ import {
   buildMonitorResponse,
   deleteIngested,
   INGEST_SCHEMA_DOC,
+  normalizePeriodInput,
   parseFlexibleTextRows,
   updateActivities,
   updateMeta,
@@ -52,6 +53,11 @@ function handleIngest(req: Request, res: Response): void {
   let accepted = 0;
   let rejected = 0;
 
+  const queryPeriod =
+    typeof req.query.period === 'string'
+      ? normalizePeriodInput(req.query.period) ?? undefined
+      : undefined;
+
   if (typeof body === 'string') {
     let trimmed = body.trim();
     if (trimmed.startsWith('```')) {
@@ -79,34 +85,60 @@ function handleIngest(req: Request, res: Response): void {
     }
     const textRows = parseFlexibleTextRows(trimmed);
     if (textRows.length > 0) {
-      const result = upsertRows(textRows, { replace: req.query.replace === 'true' });
+      const result = upsertRows(textRows, {
+        replace: req.query.replace === 'true',
+        defaultPeriod: queryPeriod,
+      });
       accepted = result.accepted;
       rejected = result.rejected;
     } else {
       updateActivities(trimmed);
     }
   } else if (Array.isArray(body)) {
-    const result = upsertRows(body, { replace: req.query.replace === 'true' });
+    const result = upsertRows(body, {
+      replace: req.query.replace === 'true',
+      defaultPeriod: queryPeriod,
+    });
     accepted = result.accepted;
     rejected = result.rejected;
   } else if (body && typeof body === 'object') {
     const rec = body as Record<string, unknown>;
     const replace = rec.replace === true || rec.mode === 'replace' || req.query.replace === 'true';
+    const bodyPeriod =
+      normalizePeriodInput(rec.period ?? rec.periode ?? rec.prediksi) ?? queryPeriod;
+
+    // Support period-grouped payloads like { "1D": [...], "1W": [...], "1M": [...], "1Y": [...] }
+    const groupedRows: unknown[] = [];
+    let hasGroupedPeriods = false;
+    for (const [k, v] of Object.entries(rec)) {
+      const mappedPeriod = normalizePeriodInput(k);
+      if (mappedPeriod && Array.isArray(v)) {
+        hasGroupedPeriods = true;
+        for (const item of v) {
+          if (item && typeof item === 'object' && !Array.isArray(item)) {
+            groupedRows.push({ period: mappedPeriod, ...(item as Record<string, unknown>) });
+          } else {
+            groupedRows.push(item);
+          }
+        }
+      }
+    }
 
     let rowsInput: unknown[] | null = null;
-    if (Array.isArray(rec.rows)) rowsInput = rec.rows;
+    if (hasGroupedPeriods) rowsInput = groupedRows;
+    else if (Array.isArray(rec.rows)) rowsInput = rec.rows;
     else if (Array.isArray(rec.ranking)) rowsInput = rec.ranking;
     else if (Array.isArray(rec.items)) rowsInput = rec.items;
     else if (Array.isArray(rec.data)) rowsInput = rec.data;
     else if (typeof rec.text === 'string') rowsInput = parseFlexibleTextRows(rec.text);
     else if (typeof rec.markdown === 'string') rowsInput = parseFlexibleTextRows(rec.markdown);
     else if (typeof rec.csv === 'string') rowsInput = parseFlexibleTextRows(rec.csv);
-    else if (Object.keys(rec).some((k) => !['activity', 'activities', 'aktivitas', 'meta', 'replace', 'mode', 'replace_activities'].includes(k.toLowerCase()))) {
+    else if (Object.keys(rec).some((k) => !['activity', 'activities', 'aktivitas', 'meta', 'replace', 'mode', 'replace_activities', 'period', 'periode', 'prediksi'].includes(k.toLowerCase()))) {
       rowsInput = [rec];
     }
 
     if (rowsInput) {
-      const result = upsertRows(rowsInput, { replace });
+      const result = upsertRows(rowsInput, { replace, defaultPeriod: bodyPeriod });
       accepted = result.accepted;
       rejected = result.rejected;
     }

@@ -141,7 +141,7 @@ export function RankingTable({
                 scope="col"
                 className="py-3.5 px-3 font-label text-[11.5px] font-semibold text-[#CBD5E1] tracking-[0.04em] text-center whitespace-nowrap"
               >
-                Prediksi
+                Nama saham
               </th>
               <th
                 scope="col"
@@ -207,9 +207,10 @@ export function RankingTable({
                   : idx % 2 === 0
                     ? 'bg-[#050506]'
                     : 'bg-[#09090D]';
-                const periodLabel = item.predictionPeriod
-                  ? PERIOD_LABELS[item.predictionPeriod]
-                  : '—';
+                const stockDisplay =
+                  item.ticker && !item.ticker.startsWith('ROW-')
+                    ? item.ticker
+                    : item.companyName?.trim() || '—';
                 const accuracyDisplay = item.accuracyMeasured
                   ? item.accuracy
                   : 'Data belum mencukupi';
@@ -220,10 +221,10 @@ export function RankingTable({
                     className={`${rowBg} ${isRemoved ? 'text-[#94A3B8]' : ''} align-middle`}
                   >
                     <td
-                      data-col="prediction"
-                      className="py-3.5 px-3 font-body text-[13px] text-center text-[#F1F5F9] whitespace-nowrap"
+                      data-col="stockName"
+                      className="py-3.5 px-3 font-mono text-[13px] font-semibold text-center text-white tracking-[0.02em] whitespace-nowrap"
                     >
-                      {periodLabel}
+                      {stockDisplay}
                     </td>
 
                     <td
